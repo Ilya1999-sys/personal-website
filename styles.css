@@ -815,3 +815,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .stage-result p { max-width: 1400px; }
 @media (max-width: 1919.98px) { .staged-case .case-detail__text-grid { grid-template-columns: 1fr; } }
 .case-stage { display: grid; gap: var(--space-m); }
+
+@media (min-width: 1140px) and (width < 1920px) {
+  .staged-case .case-detail__text-card p { max-width: 1200px; }
+}

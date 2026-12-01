@@ -221,7 +221,8 @@
     ],
     "categories": [
       "ai",
-      "web"
+      "web",
+      "uxui"
     ],
     "featured": true,
     "href": "/cases/football/",
@@ -533,8 +534,7 @@
       "Реклама"
     ],
     "categories": [
-      "web",
-      "other"
+      "web"
     ],
     "featured": false,
     "href": "/cases/event-visual/",
