@@ -1,4 +1,4 @@
-import { createDetailEditor } from "./detail-editor.js";
+import { createStageEditor } from "./stage-editor.js";
 
 const form = document.querySelector("#case-form");
 const list = document.querySelector("#admin-case-list");
@@ -43,7 +43,7 @@ async function api(url, options = {}) {
   return data;
 }
 
-const detailEditor = createDetailEditor({ api, message });
+const detailEditor = createStageEditor({ api, message });
 
 function showLogin(text = "") {
   cases = [];

@@ -1,3 +1,4 @@
+import { linkedText, safeUrl } from "./linked-text.js";
 import { caseDetailFor } from "./case-detail-data.js";
 
 const escape = (text = "") => String(text).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -31,8 +32,22 @@ function taskSection(task, index, multipleTasks) {
   </section>`;
 }
 
+function stagesPage(detail, header, footer) {
+  const task = detail.tasks[0];
+  const result = (heading, text, stage = false) => `<section class="case-detail__result${stage ? " stage-result" : ""}"><h3>${heading}</h3><p class="stage-copy">${linkedText(text)}</p></section>`;
+  const cta = detail.cta;
+  const variant = cta?.href === "https://loginom.ru/" ? "button-secondary" : "button-primary";
+  return `<main class="page-content case-detail-content staged-case">
+    <section class="case-detail__cover panel">${header()}<div class="case-detail__intro"><h1>${escape(detail.title)}</h1><p class="stage-copy">${linkedText(detail.description)}</p></div>
+      ${safeUrl(cta?.href) ? `<a class="button ${variant}" href="${escape(safeUrl(cta.href))}" target="_blank" rel="noopener noreferrer">${escape(cta.label)}</a>` : ""}</section>
+    <div class="case-detail__task"><div class="case-detail__text-grid">${[["Проблема",task.problem],["Задача",task.task],["Решение",task.process]].map(([label,body]) => `<article class="case-detail__text-card"><h3>${label}</h3><p class="stage-copy">${linkedText(body)}</p></article>`).join("")}</div>
+    ${task.sections.map(section => `<div class="case-stage">${mediaSection(section)}${result("Результат", section.result, true)}</div>`).join("")}
+    ${result("Общий итог", task.result)}</div>${footer()}</main>`;
+}
+
 export function caseDetailPage(item, header, footer) {
   const detail = caseDetailFor(item);
+  if (detail?.layout === "stages") return stagesPage(detail, header, footer);
   if (!detail) return `<main class="page-content case-detail-content"><section class="case-detail__cover panel">${header()}<div class="case-detail__intro"><h1>Кейс не найден</h1><p>Проверьте адрес страницы.</p></div></section>${footer()}</main>`;
   const tasks = Array.isArray(detail.tasks) && detail.tasks.length ? detail.tasks : [];
   return `<main class="page-content case-detail-content${detail.multipleTasks ? " case-detail-content--loginom" : " case-detail-content--event"}">

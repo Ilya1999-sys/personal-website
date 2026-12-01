@@ -11,11 +11,10 @@ export const links = {
 
 export const categories = [
   { id: "all", label: "Все" },
-  { id: "uxui", label: "UXUI" },
+  { id: "uxui", label: "UXUI и продуктовый" },
+  { id: "ai", label: "AI проекты" },
   { id: "web", label: "Веб-дизайн" },
-  { id: "creative", label: "Креативы" },
-  { id: "motion", label: "Моушен" },
-  { id: "article", label: "Статьи" },
+  { id: "other", label: "Другое" },
 ];
 
 export const experience = [

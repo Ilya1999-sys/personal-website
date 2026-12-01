@@ -51,13 +51,8 @@
               <label class="admin-field"><span>Тип перехода</span><select id="case-destination" name="destination"><option value="external">Ссылка на другой сайт</option><option value="page">Отдельная страница кейса</option></select></label>
               <label class="admin-field" id="case-external-link"><span>Ссылка на проект</span><input name="href" type="url" placeholder="https://" /></label>
               <div class="admin-detail-fields" id="case-detail-fields" hidden>
-                <div class="admin-detail-fields__heading"><h3>Страница кейса</h3><a id="case-page-preview" target="_blank" rel="noopener noreferrer" hidden>Открыть страницу ↗</a></div>
-                <label class="admin-field"><span>Адрес страницы после /cases/</span><input id="case-page-slug" autocomplete="off" spellcheck="false" placeholder="my-project" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="80" /></label>
-                <label class="admin-field"><span>Заголовок страницы</span><input id="case-page-title" maxlength="200" /></label>
-                <label class="admin-field"><span>Описание под заголовком</span><textarea id="case-page-description" rows="4" maxlength="5000"></textarea></label>
-                <label class="admin-featured"><input id="case-multiple-tasks" type="checkbox" /><span><strong>Много задач внутри</strong><small>Если выключено, страница содержит одну общую задачу без названия.</small></span></label>
-                <div id="case-detail-tasks" class="admin-detail-tasks"></div>
-                <button class="admin-add-button" id="add-detail-task" type="button">+ Добавить задачу</button>
+                <div class="admin-detail-fields__heading"><h3>Страница кейса</h3><a id="stage-preview" target="_blank" rel="noopener noreferrer" hidden>Открыть страницу ↗</a></div>
+                <div id="stage-fields" class="admin-detail-tasks"></div>
               </div>
             </section>
             <div class="admin-form-actions"><button class="button button-primary" id="save-case" type="submit">Сохранить кейс</button><p id="form-message" class="form-message" role="status" aria-live="polite"></p></div>

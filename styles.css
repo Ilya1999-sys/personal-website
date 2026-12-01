@@ -799,3 +799,19 @@ h1, h2, h3, h4, p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .case-detail__landing-button { transition: none; }
 }
+
+/* The home selection and the catalogue share the same project cards. */
+.case-card { padding: var(--space-xxs) var(--space-xxs) var(--space-m); gap: 10px; border-radius: var(--radius-m); }
+.case-card picture { aspect-ratio: 384 / 234; }
+.case-card__body { padding-inline: var(--space-s); gap: 10px; }
+.case-card .tag-list { margin-top: 0; padding: 0; }
+.featured-section .case-grid { width: 100%; }
+@media (min-width: 1140px) { .case-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--space-s); } }
+.case-detail__cover > .button { width: 100%; }
+.stage-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+.stage-copy a { text-decoration: underline; color: inherit; }
+.stage-result { background: var(--surface); color: var(--text-primary); }
+.stage-result h3 { color: var(--text-secondary); }
+.stage-result p { max-width: 1400px; }
+@media (max-width: 1919.98px) { .staged-case .case-detail__text-grid { grid-template-columns: 1fr; } }
+.case-stage { display: grid; gap: var(--space-m); }

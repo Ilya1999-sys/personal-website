@@ -118,3 +118,6 @@
   .admin-login { margin: 5vh auto; padding: 20px; }
   .admin-form-actions { align-items: flex-start; flex-direction: column; }
 }
+.rich-input { min-height: 5em; border: 1px solid #c8ccce; border-radius: 12px; padding: 10px 12px; background: white; }
+.rich-input:focus { outline: 2px solid var(--accent-1); }
+.rich-field .admin-detail-card__actions { justify-content: flex-start; }

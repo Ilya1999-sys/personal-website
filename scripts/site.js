@@ -6,7 +6,7 @@ async function loadCases() {
   const apiResponse = await fetch("/api/cases").catch(() => null);
   if (apiResponse?.ok) return apiResponse.json();
 
-  const staticResponse = await fetch("/content/cases.json");
+  const staticResponse = await fetch("/content/case-preview.json");
   if (!staticResponse.ok) throw new Error(`Не удалось загрузить кейсы: ${staticResponse.status}`);
   const items = await staticResponse.json();
   return items.map((item, index) => ({ id: `case-${String(index + 1).padStart(3, "0")}`, ...item }));
@@ -93,35 +93,18 @@ function footer() {
   </footer>`;
 }
 
-function makeCaseCard(item, featured = false, index = 0) {
+function makeCaseCard(item) {
   const title = escapeHtml(item.title);
-  const categoryIds = Array.isArray(item.categories) ? item.categories : [];
-  const itemTags = Array.isArray(item.tags) ? item.tags : [];
-  const tagNames = [...new Set([...categoryIds.map((id) => categories.find((c) => c.id === id)?.label).filter(Boolean), ...itemTags])];
-  const tags = tagNames.slice(0, 5).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("");
-  const tooltip = item.tooltip || item;
-  const tooltipTitle = escapeHtml(tooltip.title);
-  const tooltipDescription = escapeHtml(tooltip.description);
-  const tooltipTags = (tooltip.tags || tagNames).slice(0, 5).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("");
-  const mobile = item.mobile || item;
-  const cardClass = featured ? `featured-card featured-card--${index + 1}` : "case-card";
-  const href = caseHrefFor(item);
-  const internal = href.startsWith("/cases/");
-  return `<a class="${cardClass}" href="${escapeHtml(href)}"${internal ? "" : ' target="_blank" rel="noopener noreferrer"'} data-category-ids="${escapeHtml(categoryIds.join(" "))}" data-featured="${featured}">
-    <picture>${featured && mobile.image !== item.image ? `<source media="(max-width: 767px)" srcset="${escapeHtml(caseImageSrc(mobile.image))}" />` : ""}<img src="${escapeHtml(caseImageSrc(item.image))}" alt="Обложка проекта: ${title}" loading="${featured && index === 0 ? "eager" : "lazy"}" /></picture>
-    ${featured ? `<div class="featured-card__mobile-copy"><h3>${escapeHtml(mobile.title)}</h3><p>${escapeHtml(mobile.description)}</p><div class="tag-list">${[...new Set([...(Array.isArray(mobile.categories) ? mobile.categories : []).map((id) => categories.find((c) => c.id === id)?.label).filter(Boolean), ...(Array.isArray(mobile.tags) ? mobile.tags : [])])].slice(0, 5).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</div></div>` : ""}
-    ${featured ? `<span class="featured-card__label">${title}</span>` : `<div class="case-card__body"><h3>${title}</h3><p>${escapeHtml(item.description)}</p><div class="tag-list">${tags}</div></div>`}
-    ${featured ? `<span class="case-tooltip" aria-hidden="true"><strong>${tooltipTitle}</strong><span>${tooltipDescription}</span><span class="tag-list">${tooltipTags}</span></span>` : ""}
+  const tags = (item.tags || []).map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join("");
+  return `<a class="case-card" href="${escapeHtml(caseHrefFor(item))}" data-category-ids="${escapeHtml(item.categories.join(" "))}">
+    <picture><img src="${escapeHtml(caseImageSrc(item.image))}" alt="" loading="lazy" /></picture>
+    <div class="case-card__body"><h3>${title}</h3><p>${escapeHtml(item.description)}</p><div class="tag-list">${tags}</div></div>
   </a>`;
 }
 
+const catalog = cases.filter(item => item.detail?.layout === "stages");
 function homePage() {
-  const featuredOrder = ["case-003", "case-002", "case-005", "case-001"];
-  const featured = cases.filter((item) => item.featured).sort((a, b) => {
-    const aRank = featuredOrder.indexOf(a.id);
-    const bRank = featuredOrder.indexOf(b.id);
-    return (aRank < 0 ? featuredOrder.length : aRank) - (bRank < 0 ? featuredOrder.length : bRank);
-  });
+  const featured = catalog.filter(item => item.featured);
   const makeExperienceCard = (entry, extraClass = "") => `<article class="experience-card ${entry.kind === "course" ? "experience-card--course" : ""} ${extraClass}">
       <div class="experience-card__meta"><span>${escapeHtml(entry.company)}</span><span>${escapeHtml(entry.period)}</span></div>
       <h4>${escapeHtml(entry.title)}</h4>
@@ -150,7 +133,7 @@ function homePage() {
 
     <section class="content-section featured-section" aria-labelledby="featured-title">
       <h2 class="section-title" id="featured-title">Кейсы</h2>
-      <div class="featured-stage"${featured.length ? "" : " hidden"}><div class="featured-grid"><div class="featured-track">${featured.map((item, i) => makeCaseCard(item, true, i)).join("")}</div></div></div>
+      <div class="case-grid">${featured.map(makeCaseCard).join("")}</div>
       <a class="button button-primary all-cases" href="/cases/">Смотреть все кейсы</a>
     </section>
 
@@ -180,13 +163,13 @@ function casesPage() {
     <section class="page-heading panel">
       ${header()}
       <div class="page-heading__copy">
-        <h1>Здесь собраны рабочие, учебные, фриланс и вообще все-все последние проекты, которые мне нестыдно показать</h1>
-        <p>Для работодателей, потенциальных клиентов и знакомых, которые хотят за меня порадоваться, что я не просто так фигнёй по дизайну занимаюсь.</p>
+        <h1>Рабочие, учебные и AI-проекты</h1>
+        <p>Здесь собраны все кейсы, которые мне нестыдно показать. Они показывают мою экспертизу, навыки и то, как я могу решать подобные задачи в ваших проектах. Во всех кейсах я провожу исслежования, разбираюсь и много чего анализирую перед тем, как приступать к задаче.</p>
       </div>
     </section>
     <section class="content-section cases-section" aria-label="Проекты">
       <div class="filter-list" role="group" aria-label="Фильтр кейсов">${categories.map(({ id, label }, index) => `<button class="filter-button" type="button" data-filter="${id}" aria-pressed="${index === 0}">${escapeHtml(label)}</button>`).join("")}</div>
-      <div class="case-grid">${cases.map((item) => makeCaseCard(item)).join("")}</div>
+      <div class="case-grid">${catalog.map(makeCaseCard).join("")}</div>
       <p class="empty-state" hidden>В этой категории пока нет проектов.</p>
     </section>
     ${footer()}
@@ -214,7 +197,7 @@ const detailCase = detailSlug ? cases.find((item) => caseHrefFor(item) === `/cas
 root.innerHTML = page === "cases" ? casesPage() : page === "contacts" ? contactsPage() : ["loginom-case", "event-case", "case-detail"].includes(page) ? caseDetailPage(detailCase, header, footer) : homePage();
 if (page === "case-detail" && detailCase?.detail) {
   document.title = `${detailCase.detail.title} — Илья Поликарпов`;
-  document.querySelector('meta[name="description"]')?.setAttribute("content", detailCase.detail.description);
+  document.querySelector('meta[name="description"]')?.setAttribute("content", Array.isArray(detailCase.detail.description) ? detailCase.detail.description.map(run => run.text).join("") : detailCase.detail.description);
 }
 
 const originalNav = root.querySelector(".site-nav");
@@ -294,135 +277,3 @@ document.querySelectorAll(".filter-button").forEach((button) => {
     if (empty) empty.hidden = visibleCount > 0;
   });
 });
-
-const featuredCards = [...document.querySelectorAll(".featured-card")];
-const mobileFeatured = window.matchMedia("(max-width: 767px)");
-const syncFeaturedLinks = () => featuredCards.forEach((card) => {
-  const href = mobileFeatured.matches ? card.dataset.mobileHref : card.dataset.desktopHref;
-  if (href) card.href = href;
-});
-syncFeaturedLinks();
-mobileFeatured.addEventListener?.("change", syncFeaturedLinks);
-
-const featuredStage = document.querySelector(".featured-stage");
-const featuredGrid = document.querySelector(".featured-grid");
-const featuredTrack = document.querySelector(".featured-track");
-const allFeaturedVisible = window.matchMedia("(min-width: 1140px)");
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-if (featuredStage && featuredGrid && featuredTrack) {
-  let frame = 0;
-  const updateFeatured = () => {
-    frame = 0;
-    if (mobileFeatured.matches) {
-      featuredStage.style.height = "auto";
-      featuredTrack.style.transform = "";
-      featuredTrack.style.gridTemplateColumns = "";
-      return;
-    }
-    const showAll = allFeaturedVisible.matches;
-    const cards = [...featuredTrack.querySelectorAll(".featured-card")];
-    if (!cards.length) {
-      featuredStage.style.height = "auto";
-      return;
-    }
-    const width = featuredGrid.clientWidth;
-    const gap = showAll ? Math.max(12, Math.min(24, window.innerWidth * 0.0125)) : 24;
-    const small = showAll ? Math.max(140, Math.min(250, window.innerWidth * 0.1302)) : 0;
-    const otherCards = Math.max(0, cards.length - 1);
-    const maxHeight = showAll ? (width - otherCards * (small + gap)) * 9 / 16 : width * 9 / 16;
-    if (reducedMotion.matches) {
-      featuredStage.style.height = "auto";
-      featuredGrid.style.position = "static";
-      featuredGrid.style.overflow = showAll ? "visible" : "auto";
-      featuredTrack.style.transform = "";
-      if (showAll) featuredTrack.style.gridTemplateColumns = cards.map((_, index) => `${index === 0 ? width - otherCards * (small + gap) : small}px`).join(" ");
-      return;
-    }
-    featuredStage.style.height = `${window.innerHeight * 3 + maxHeight}px`;
-    const start = featuredStage.getBoundingClientRect().top + window.scrollY;
-    const range = Math.max(1, window.innerHeight * 3);
-    const progress = Math.max(0, Math.min(cards.length - 1, ((window.scrollY - start) / range) * (cards.length - 1)));
-    const active = Math.min(cards.length - 1, Math.floor(progress));
-    const blend = progress >= cards.length - 1 ? 0 : progress - active;
-    if (showAll) {
-      const large = width - otherCards * (small + gap);
-      const sizes = cards.map((_, index) => index === active ? large + (small - large) * blend : index === active + 1 ? small + (large - small) * blend : small);
-      featuredTrack.style.gridTemplateColumns = sizes.map((size) => `${Math.max(small, size)}px`).join(" ");
-      featuredTrack.style.transform = "";
-    } else {
-      featuredTrack.style.gridTemplateColumns = "";
-      featuredTrack.style.transform = `translateX(-${progress * (width + 24)}px)`;
-    }
-  };
-  const scheduleFeaturedUpdate = () => {
-    if (!frame) frame = requestAnimationFrame(updateFeatured);
-  };
-  window.addEventListener("scroll", scheduleFeaturedUpdate, { passive: true });
-  window.addEventListener("resize", scheduleFeaturedUpdate);
-  allFeaturedVisible.addEventListener?.("change", scheduleFeaturedUpdate);
-  mobileFeatured.addEventListener?.("change", scheduleFeaturedUpdate);
-  scheduleFeaturedUpdate();
-}
-
-if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-  document.querySelectorAll(".featured-card").forEach((card) => {
-    const tooltip = card.querySelector(".case-tooltip");
-    document.body.append(tooltip);
-    let hideTimer = 0;
-    let pointerX = 0;
-    let pointerY = 0;
-    let hasPointerPosition = false;
-    const hide = () => {
-      window.clearTimeout(hideTimer);
-      hideTimer = 0;
-      tooltip.classList.remove("is-visible");
-      tooltip.style.display = "none";
-    };
-    const scheduleHide = () => {
-      if (!hideTimer) hideTimer = window.setTimeout(hide, 500);
-    };
-    const pointerIsOverCard = () => {
-      const rect = card.getBoundingClientRect();
-      return pointerX >= rect.left && pointerX <= rect.right && pointerY >= rect.top && pointerY <= rect.bottom;
-    };
-    const move = (x, y) => {
-      const gap = 20;
-      const box = tooltip.getBoundingClientRect();
-      const left = Math.min(x + gap, window.innerWidth - box.width - 12);
-      const top = Math.min(y + gap, window.innerHeight - box.height - 12);
-      tooltip.style.left = `${Math.max(12, left)}px`;
-      tooltip.style.top = `${Math.max(12, top)}px`;
-    };
-    card.addEventListener("pointerenter", (event) => {
-      window.clearTimeout(hideTimer);
-      hideTimer = 0;
-      pointerX = event.clientX;
-      pointerY = event.clientY;
-      hasPointerPosition = true;
-      tooltip.style.display = "";
-      tooltip.classList.add("is-visible");
-      move(event.clientX, event.clientY);
-    });
-    card.addEventListener("pointermove", (event) => {
-      pointerX = event.clientX;
-      pointerY = event.clientY;
-      hasPointerPosition = true;
-      window.clearTimeout(hideTimer);
-      hideTimer = 0;
-      move(pointerX, pointerY);
-    });
-    card.addEventListener("pointerleave", scheduleHide);
-    window.addEventListener("scroll", () => {
-      if (tooltip.classList.contains("is-visible") && hasPointerPosition && !pointerIsOverCard()) scheduleHide();
-    }, { passive: true });
-    card.addEventListener("focus", () => {
-      window.clearTimeout(hideTimer);
-      hideTimer = 0;
-      tooltip.style.display = "";
-      tooltip.classList.add("is-visible");
-      const rect = card.getBoundingClientRect();
-      move(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    });
-    card.addEventListener("blur", hide);
-  });
-}

@@ -5,3 +5,5 @@ regru-backend/migration/portfolio.json
 regru-backend/migration/uploads/
 regru-dist/
 regru-dist.zip
+
+preview/.local/
