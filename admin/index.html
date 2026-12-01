@@ -29,6 +29,7 @@
         <nav class="admin-tabs" role="tablist" aria-label="Разделы админки">
           <button id="admin-tab-cases" type="button" role="tab" aria-controls="cases-management" data-admin-view="cases" aria-selected="true">Кейсы</button>
           <button id="admin-tab-categories" type="button" role="tab" aria-controls="categories-management" data-admin-view="categories" aria-selected="false" tabindex="-1">Категории</button>
+          <button id="admin-tab-home" type="button" role="tab" aria-controls="home-management" data-admin-view="home" aria-selected="false" tabindex="-1">На главной</button>
         </nav>
         <div class="admin-layout" id="cases-management" role="tabpanel" aria-labelledby="admin-tab-cases">
           <aside class="admin-list panel" aria-label="Список кейсов">
@@ -44,7 +45,6 @@
             <label class="admin-field"><span>Описание</span><textarea name="description" rows="5" maxlength="5000" required></textarea></label>
             <div class="admin-field"><span>Обложка</span><label class="admin-upload" for="image-file"><img id="image-preview" alt="Предпросмотр обложки" hidden /><span id="image-prompt">Выбрать JPG, PNG или WebP до 10 МБ</span><input id="image-file" name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label><label class="admin-field admin-image-url"><span>Или HTTPS-ссылка на изображение</span><input name="imageUrl" type="url" placeholder="https://…" /></label><small class="admin-help">Изображение загружается на хостинг при сохранении кейса.</small></div>
             <fieldset class="admin-field admin-categories"><legend>Теги для фильтрации на странице «Кейсы»</legend><div class="admin-checks" id="case-category-checks"></div></fieldset>
-            <label class="admin-featured"><input name="featured" type="checkbox" /><span><strong>Показывать на главной</strong><small>Одновременно можно выбрать до четырёх кейсов</small></span></label>
             <fieldset class="admin-field admin-tags"><legend>Подписи на карточке <span>до 5, необязательно</span></legend><div class="admin-tag-inputs"><input name="tag" maxlength="40" aria-label="Тег 1" /><input name="tag" maxlength="40" aria-label="Тег 2" /><input name="tag" maxlength="40" aria-label="Тег 3" /><input name="tag" maxlength="40" aria-label="Тег 4" /><input name="tag" maxlength="40" aria-label="Тег 5" /></div></fieldset>
             <section class="admin-detail-editor" aria-labelledby="destination-title">
               <h3 id="destination-title">Куда ведёт карточка</h3>
@@ -59,6 +59,13 @@
           </form>
           </section>
         </div>
+        <section class="admin-category-panel panel" id="home-management" role="tabpanel" aria-labelledby="admin-tab-home" hidden>
+          <div class="admin-editor__heading"><h1>Кейсы на главной</h1></div>
+          <form id="home-form">
+            <div class="admin-category-list" id="home-slots"></div>
+            <div class="admin-form-actions"><button class="button button-primary" type="submit">Сохранить подборку</button><p id="home-message" class="form-message" role="status"></p></div>
+          </form>
+        </section>
         <section class="admin-category-panel panel" id="categories-management" role="tabpanel" aria-labelledby="admin-tab-categories" hidden>
           <div class="admin-editor__heading"><div><p class="admin-eyebrow">Фильтры страницы кейсов</p><h1 id="categories-title">Категории и табы</h1></div></div>
           <p class="admin-help">Укажите порядок вкладок цифрами. «Все» остаётся первой, её название можно изменить. После сохранения изменения применятся на странице кейсов и в формах редактирования.</p>

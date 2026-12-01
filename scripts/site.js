@@ -104,7 +104,8 @@ function makeCaseCard(item) {
 
 const catalog = cases.filter(item => item.detail?.layout === "stages");
 function homePage() {
-  const featured = catalog.filter(item => item.featured);
+  const featured = catalog.filter(item => item.featured)
+    .sort((a, b) => (a.homePosition || 0) - (b.homePosition || 0)).slice(0, 3);
   const makeExperienceCard = (entry, extraClass = "") => `<article class="experience-card ${entry.kind === "course" ? "experience-card--course" : ""} ${extraClass}">
       <div class="experience-card__meta"><span>${escapeHtml(entry.company)}</span><span>${escapeHtml(entry.period)}</span></div>
       <h4>${escapeHtml(entry.title)}</h4>

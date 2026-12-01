@@ -12,8 +12,9 @@ const imagePreview = document.querySelector("#image-preview");
 const imagePrompt = document.querySelector("#image-prompt");
 const loginPanel = document.querySelector("#admin-login");
 const adminLayout = document.querySelector("#admin-layout");
-const casesManagement = document.querySelector("#cases-management");
-const categoriesManagement = document.querySelector("#categories-management");
+const homeForm = document.querySelector("#home-form");
+const homeSlots = document.querySelector("#home-slots");
+const homeMessage = document.querySelector("#home-message");
 const categoryList = document.querySelector("#admin-category-list");
 const categoryMessage = document.querySelector("#category-message");
 const categoryChecks = document.querySelector("#case-category-checks");
@@ -229,13 +230,11 @@ async function loadCategories() {
 }
 
 function switchAdminView(view) {
-  const activeView = view === "categories" ? "categories" : "cases";
-  const showCases = activeView === "cases";
-  adminLayout.dataset.activeView = activeView;
-  casesManagement.hidden = !showCases;
-  categoriesManagement.hidden = showCases;
+  if (view === "home") renderHomeSlots();
+  adminLayout.dataset.activeView = view;
   document.querySelectorAll("[data-admin-view]").forEach((button) => {
-    const selected = button.dataset.adminView === activeView;
+    const selected = button.dataset.adminView === view;
+    document.getElementById(button.getAttribute("aria-controls")).hidden = !selected;
     button.setAttribute("aria-selected", String(selected));
     button.tabIndex = selected ? 0 : -1;
   });
@@ -272,7 +271,6 @@ function selectCase(id) {
   form.elements.description.value = item.description || "";
   detailEditor.setCase(item);
   form.elements.href.value = detailEditor.getMode() === "external" ? item.href || "" : "";
-  form.elements.featured.checked = Boolean(item.featured);
   renderCategoryChecks(item.categories || []);
   form.querySelectorAll('[name="tag"]').forEach((input, index) => { input.value = item.tags?.[index] || ""; });
   imageInput.value = "";
@@ -299,6 +297,7 @@ function resetForm() {
 
 async function loadCases() {
   cases = await api("/api/cases");
+  if (adminLayout.dataset.activeView === "home") renderHomeSlots();
   renderList();
   if (cases.length) selectCase(cases[0].id);
   else resetForm();
@@ -323,7 +322,18 @@ form.elements.imageUrl.addEventListener("input", () => {
 });
 
 document.querySelector("#add-case").addEventListener("click", resetForm);
-document.querySelectorAll("[data-admin-view]").forEach((button) => button.addEventListener("click", () => switchAdminView(button.dataset.adminView)));
+const tabs = [...document.querySelectorAll("[data-admin-view]")];
+for (const [index, button] of tabs.entries()) {
+  button.addEventListener("click", () => switchAdminView(button.dataset.adminView));
+  button.addEventListener("keydown", event => {
+    const destinations = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 };
+    if (!Object.hasOwn(destinations, event.key)) return;
+    event.preventDefault();
+    const target = tabs[(destinations[event.key] + tabs.length) % tabs.length];
+    target.focus();
+    target.click();
+  });
+}
 
 document.querySelector("#add-category-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -365,14 +375,44 @@ document.querySelector("#save-categories").addEventListener("click", async (even
   }
 });
 
-form.elements.featured.addEventListener("change", () => {
-  const otherFeaturedCount = cases.filter((item) => item.featured && item.id !== selectedId).length;
-  if (form.elements.featured.checked && otherFeaturedCount >= 4) {
-    form.elements.featured.checked = false;
-    message("На главной уже выбраны четыре кейса. Снимите галочку с другого кейса.", true);
-    return;
+function renderHomeSlots() {
+  const available = cases.filter(item => item.detail?.layout === "stages");
+  const options = available.map(item => new Option(item.title, item.id));
+  const labels = ["Первый кейс", "Второй кейс", "Третий кейс"];
+  homeSlots.replaceChildren(...labels.map((text, index) => {
+    const label = document.createElement("label");
+    label.className = "admin-field";
+    const select = document.createElement("select");
+    select.required = true;
+    select.append(new Option("Выбрать кейс", ""), ...options.map(option => option.cloneNode(true)));
+    select.value = available.find(item => item.homePosition === index + 1)?.id || "";
+    label.append(text, select);
+    return label;
+  }));
+  homeMessage.textContent = "";
+}
+
+homeForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const ids = [...homeSlots.querySelectorAll("select")].map(select => select.value);
+  const button = homeForm.querySelector("button");
+  button.disabled = true;
+  try {
+    if (new Set(ids).size !== 3) throw new Error("Выберите три разных кейса.");
+    await api("/api/admin/home-cases", { method: "PUT", body: JSON.stringify({ ids }) });
+    for (const item of cases) {
+      item.homePosition = ids.indexOf(item.id) + 1;
+      item.featured = item.homePosition > 0;
+    }
+    renderList();
+    homeMessage.dataset.error = "false";
+    homeMessage.textContent = "Подборка для главной сохранена.";
+  } catch (error) {
+    homeMessage.dataset.error = "true";
+    homeMessage.textContent = error.message;
+  } finally {
+    button.disabled = false;
   }
-  message("");
 });
 
 loginForm.addEventListener("submit", async (event) => {
@@ -422,14 +462,13 @@ form.addEventListener("submit", async (event) => {
       image,
       href: detailEditor.getMode() === "page" ? "" : form.elements.href.value.trim(),
       detail: detailEditor.collect(),
-      featured: form.elements.featured.checked,
       categories: [...form.querySelectorAll('[name="categories"]:checked')].map((input) => input.value),
       tags: [...form.querySelectorAll('[name="tag"]')].map((input) => input.value.trim()).filter(Boolean),
     };
     if (!payload.detail && !payload.href) throw new Error("Укажите ссылку на проект или создайте страницу кейса");
     if (selectedId) payload.id = selectedId;
     const saved = await api("/api/admin/cases", { method: selectedId ? "PUT" : "POST", body: JSON.stringify(payload) });
-    const updated = { ...payload, id: saved.id || selectedId, href: payload.detail ? `/cases/${payload.detail.slug}/` : payload.href };
+    const updated = { ...payload, ...saved, id: saved.id || selectedId, href: payload.detail ? `/cases/${payload.detail.slug}/` : payload.href };
     if (selectedId) cases = cases.map((item) => item.id === selectedId ? updated : item);
     else cases.push(updated);
     selectedId = updated.id;

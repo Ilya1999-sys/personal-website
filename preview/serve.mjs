@@ -17,10 +17,34 @@ catch (error) {
   state={cases:JSON.parse(await readFile(path.join(root,"content/case-preview.json"),"utf8")),
     categories:[["all","Все"],["uxui","UXUI и продуктовый"],["ai","AI проекты"],["web","Веб-дизайн"],["other","Другое"]].map(([id,label],i)=>({id,label,position:i+1}))};
 }
+function setHomeCases(cases, ids) {
+  for (const item of cases) {
+    item.homePosition = ids.indexOf(item.id) + 1;
+    item.featured = item.homePosition > 0;
+  }
+}
+
+// Preserve the previous homepage selection when opening an older preview.
+if (!state.cases.some(item => Object.hasOwn(item, "homePosition"))) {
+  const available = state.cases.filter(item => item.detail?.layout === "stages");
+  const ordered = [...available.filter(item => item.featured), ...available.filter(item => !item.featured)];
+  setHomeCases(state.cases, ordered.slice(0, 3).map(item => item.id));
+}
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".woff2":"font/woff2",".otf":"font/otf",".json":"application/json"};
 let writes=Promise.resolve();
 function mutate(route,method,data,next) {
   const cases=next.cases, cats=next.categories;
+  if (route === "home-cases" && method === "PUT") {
+    const ids = data.ids;
+    if (!Array.isArray(ids) || ids.length !== 3 || new Set(ids).size !== 3) {
+      throw Error("Выберите три разных кейса.");
+    }
+    if (!ids.every(id => cases.some(item => item.id === id && item.detail?.layout === "stages"))) {
+      throw Error("Один из кейсов недоступен. Обновите список.");
+    }
+    setHomeCases(cases, ids);
+    return { ids };
+  }
   if (route==="cases/order" && method==="PUT") {
     const ids=data.ids;
     if (ids.length!==cases.length || new Set(ids).size!==cases.length || cases.some(c=>!ids.includes(c.id))) throw Error("Список изменился. Обновите страницу.");
@@ -29,11 +53,15 @@ function mutate(route,method,data,next) {
   if(route==="cases") {
     const index=cases.findIndex(c=>c.id===data.id);
     if(method!=="POST" && index<0) throw Error("Кейс не найден");
+    const homePosition = method === "POST" ? 0 : cases[index]?.homePosition || 0;
+    if (homePosition && (method === "DELETE" || data.detail?.layout !== "stages")) {
+      throw Error("Сначала замените этот кейс во вкладке «На главной».");
+    }
     if(method==="DELETE") {cases.splice(index,1);return {id:data.id};}
     if(!["PUT","POST"].includes(method)) throw Error("Неизвестный метод");
     if(data.detail && cases.some(c=>c.id!==data.id && c.detail?.slug===data.detail.slug)) throw Error("Такой адрес страницы уже существует");
     const id=method==="POST"?randomUUID():data.id;
-    cases.splice(method==="POST"?cases.length:index,method==="POST"?0:1,{...data,id});return {id};
+    cases.splice(method==="POST"?cases.length:index,method==="POST"?0:1,{...data,id,homePosition,featured: Boolean(homePosition)});return {id,homePosition,featured: Boolean(homePosition)};
   }
   if(route==="categories") {
     if(method==="POST") { const cat={id:randomUUID(),label:data.label,position:cats.length+1};cats.push(cat); return cat; }
