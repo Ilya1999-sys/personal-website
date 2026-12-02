@@ -1,5 +1,5 @@
-import { categories as staticCategories, contactCards, experience, links, programs } from "./data.js";
-import { caseDetailPage } from "./case-pages.js?v=20261024-case-template";
+import { categories as staticCategories, contactCards, experience, links, programs } from "./data.js?v=20261202-stages";
+import { caseDetailPage } from "./case-pages.js?v=20261202-stages";
 import { caseHrefFor } from "./case-detail-data.js";
 
 async function loadCases() {

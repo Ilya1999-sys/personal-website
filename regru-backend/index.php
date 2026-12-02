@@ -51,7 +51,7 @@ function database(array $config): PDO
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false],
         );
         $stage = 'create-cases';
-        $pdo->exec("CREATE TABLE IF NOT EXISTS cases (
+        $pdo->exec("CREATE TABLE IF NOT EXISTS stage_cases (
             id VARCHAR(80) PRIMARY KEY,
             position INT NOT NULL,
             title VARCHAR(160) NOT NULL,
@@ -66,18 +66,8 @@ function database(array $config): PDO
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             INDEX cases_position_idx (position)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-        $stage = 'check-detail-column';
-        $detailColumnAdded = !$pdo->query("SHOW COLUMNS FROM cases LIKE 'detail_json'")->fetch();
-        if ($detailColumnAdded) {
-            $stage = 'add-detail-column';
-            try { $pdo->exec('ALTER TABLE cases ADD COLUMN detail_json LONGTEXT NULL'); }
-            catch (PDOException $error) {
-                if (!$pdo->query("SHOW COLUMNS FROM cases LIKE 'detail_json'")->fetch()) throw $error;
-                $detailColumnAdded = false;
-            }
-        }
         $stage = 'create-categories';
-        $pdo->exec("CREATE TABLE IF NOT EXISTS case_categories (
+        $pdo->exec("CREATE TABLE IF NOT EXISTS stage_case_categories (
             id VARCHAR(80) PRIMARY KEY,
             label VARCHAR(40) NOT NULL,
             position INT NOT NULL,
@@ -102,80 +92,19 @@ function database(array $config): PDO
             request_count INT NOT NULL,
             last_requested INT NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        $stage = 'seed-categories';
-        $defaults = [
-            ['all', 'Все', 1], ['uxui', 'UXUI', 2], ['web', 'Веб-дизайн', 3],
-            ['creative', 'Креативы', 4], ['motion', 'Моушен', 5], ['article', 'Статьи', 6],
-        ];
-        $insertCategory = $pdo->prepare('INSERT IGNORE INTO case_categories (id,label,position) VALUES (?,?,?)');
-        foreach ($defaults as $row) $insertCategory->execute($row);
-
-        $stage = 'seed-cases';
-        if ((int) $pdo->query('SELECT COUNT(*) FROM cases')->fetchColumn() === 0) {
-            $exportPath = __DIR__ . '/initial-data.json';
-            $export = is_file($exportPath) ? json_decode((string) file_get_contents($exportPath), true) : null;
-            $seed = is_array($export['cases'] ?? null) ? $export['cases'] : null;
-            if (is_array($export['categories'] ?? null)) {
-                $pdo->exec('DELETE FROM case_categories');
-                $insertCategory = $pdo->prepare('INSERT INTO case_categories (id,label,position) VALUES (?,?,?)');
-                foreach ($export['categories'] as $category) {
-                    $insertCategory->execute([(string) $category['id'], (string) $category['label'], (int) $category['position']]);
-                }
-            }
-            if (!is_array($seed)) {
-                $seedPath = dirname(__DIR__) . '/content/cases.json';
-                $plainSeed = is_file($seedPath) ? json_decode((string) file_get_contents($seedPath), true) : null;
-                if (is_array($plainSeed)) {
-                    $seed = array_map(static fn($item, $index) => [
-                        'id' => 'case-' . str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT),
-                        'position' => $index,
-                        'title' => $item['title'] ?? '', 'description' => $item['description'] ?? '',
-                        'categories' => $item['categories'] ?? [], 'tags' => $item['tags'] ?? [],
-                        'image' => $item['image'] ?? '', 'href' => $item['href'] ?? '',
-                        'featured' => !empty($item['featured']),
-                    ], $plainSeed, array_keys($plainSeed));
-                }
-            }
-            if (is_array($seed)) {
-                $insert = $pdo->prepare('INSERT IGNORE INTO cases (id,position,title,description,categories,tags,image,href,detail_json,featured) VALUES (?,?,?,?,?,?,?,?,?,?)');
-                foreach ($seed as $index => $item) {
-                    $image = (string) ($item['image'] ?? '');
-                    if ($image !== '' && !str_starts_with($image, '/') && !preg_match('~^https://~i', $image)) $image = '/images/' . basename($image);
-                    $insert->execute([
-                        (string) ($item['id'] ?? 'case-' . str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT)),
-                        (int) ($item['position'] ?? $index), (string) ($item['title'] ?? ''), (string) ($item['description'] ?? ''),
-                        json_encode($item['categories'] ?? [], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-                        json_encode($item['tags'] ?? [], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-                        $image, (string) ($item['href'] ?? ''), !empty($item['detail']) ? json_encode($item['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) : null, !empty($item['featured']) ? 1 : 0,
-                    ]);
-                }
-            }
-        }
-        $stage = 'seed-case-details';
-        if (!$pdo->query("SELECT id FROM portfolio_migrations WHERE id='case-pages-20261024'")->fetch()) {
-            $seedPath = dirname(__DIR__) . '/content/cases.json';
-            $seed = is_file($seedPath) ? json_decode((string) file_get_contents($seedPath), true) : null;
-            if (is_array($seed)) {
-                $updateDetail = $pdo->prepare('UPDATE cases SET detail_json=? WHERE id=? AND detail_json IS NULL');
-                $found = [];
-                foreach ($seed as $item) {
-                    if (!empty($item['detail']) && in_array($item['id'] ?? '', ['case-003', 'case-005'], true)) {
-                        $updateDetail->execute([json_encode($item['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), $item['id']]);
-                        $found[] = $item['id'];
-                    }
-                }
-                if (count(array_unique($found)) === 2) $pdo->exec("INSERT IGNORE INTO portfolio_migrations (id) VALUES ('case-pages-20261024')");
-            }
-        }
-        $stage = 'seed-case-order';
-        if (!$pdo->query("SELECT id FROM portfolio_migrations WHERE id='case-order-20261102'")->fetch()) {
-            $existingOrder = $pdo->query('SELECT id FROM cases ORDER BY position ASC,created_at ASC')->fetchAll(PDO::FETCH_COLUMN);
-            $firstIds = ['case-003', 'case-002', 'case-005'];
-            $orderedIds = array_merge(array_values(array_filter($firstIds, static fn($id) => in_array($id, $existingOrder, true))), array_values(array_diff($existingOrder, $firstIds)));
+        // A separate catalogue preserves the previous site's tables for rollback.
+        $stage = 'seed-stage-catalog';
+        if (!$pdo->query("SELECT id FROM portfolio_migrations WHERE id='stage-catalog-v1'")->fetch()) {
             $pdo->beginTransaction();
-            $updatePosition = $pdo->prepare('UPDATE cases SET position=? WHERE id=?');
-            foreach ($orderedIds as $index => $id) $updatePosition->execute([$index, $id]);
-            $pdo->exec("INSERT IGNORE INTO portfolio_migrations (id) VALUES ('case-order-20261102')");
+            if ($pdo->exec("INSERT IGNORE INTO portfolio_migrations (id) VALUES ('stage-catalog-v1')")) {
+                $read = static fn($name) => json_decode(file_get_contents(dirname(__DIR__) . '/content/' . $name), true, 512, JSON_THROW_ON_ERROR);
+                $category = $pdo->prepare('INSERT INTO stage_case_categories (id,label,position) VALUES (?,?,?)');
+                foreach ($read('catalog-categories.json') as $row) $category->execute([$row['id'],$row['label'],$row['position']]);
+                $insert = $pdo->prepare('INSERT INTO stage_cases (id,position,title,description,categories,tags,image,href,detail_json,featured) VALUES (?,?,?,?,?,?,?,?,?,?)');
+                foreach ($read('case-preview.json') as $position => $row) {
+                    $insert->execute([$row['id'],$position,$row['title'],$row['description'],json_encode($row['categories']),json_encode($row['tags']),$row['image'],$row['href'],json_encode($row['detail']),$row['homePosition']]);
+                }
+            }
             $pdo->commit();
         }
         return $pdo;
@@ -338,7 +267,7 @@ function serveAdminFile(string $path, array $config): never
     if (!emailAccess($config)) adminUnavailable($config);
     $name = trim(substr($path, strlen('admin')), '/');
     if ($name === '') $name = 'index.html';
-    $types = ['index.html' => 'text/html', 'admin.css' => 'text/css', 'admin.js' => 'text/javascript', 'detail-editor.js' => 'text/javascript'];
+    $types = ['index.html' => 'text/html', 'admin.css' => 'text/css', 'admin.js' => 'text/javascript', 'stage-editor.js' => 'text/javascript', 'detail-editor.js' => 'text/javascript'];
     if (!isset($types[$name]) || !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) fail('Маршрут не найден', 404);
     $file = dirname(__DIR__) . '/admin/' . $name;
     if (!is_file($file)) fail('Маршрут не найден', 404);
@@ -369,9 +298,33 @@ function validCase(array $value, array $allowed): array
     if (array_diff($categories, $allowed)) fail('Выберите допустимые категории');
     if (count($tags) > 5 || array_filter($tags, static fn($tag) => mb_strlen($tag) > 40)) fail('Можно указать не более пяти тегов по 40 символов');
     if ($href !== '' && (!filter_var($href, FILTER_VALIDATE_URL) || !in_array(strtolower((string) parse_url($href, PHP_URL_SCHEME)), ['https', 'http'], true))) fail('Проверьте ссылку на проект');
-    $isLocalImage = preg_match('~^/(images|uploads/cases)/[A-Za-z0-9._-]+$~', $image) === 1;
+    $isLocalImage = preg_match('~^/(?:images(?:/[A-Za-z0-9_-]+)*|uploads/cases)/[A-Za-z0-9._-]+$~', $image) === 1;
     if (!$isLocalImage && (!filter_var($image, FILTER_VALIDATE_URL) || parse_url($image, PHP_URL_SCHEME) !== 'https')) fail('Укажите файл сайта или публичную HTTPS-ссылку на обложку');
     return ['title' => $title, 'description' => $description, 'image' => $image, 'href' => $href, 'detail' => $detail, 'categories' => $categories, 'tags' => $tags, 'featured' => ($value['featured'] ?? false) === true];
+}
+
+function stageText(mixed $value): mixed
+{
+    if (is_string($value) && trim($value) !== '' && mb_strlen($value) <= 10000) return $value;
+    if (!is_array($value) || !array_is_list($value)) fail('Проверьте текст этапа');
+    $result = [];
+    foreach ($value as $run) {
+        if (!is_string($run['text'] ?? null)) fail('Проверьте текст ссылки');
+        $item = ['text' => $run['text']];
+        if (!empty($run['href'])) {
+            if (!validWebLink($run['href'])) fail('Проверьте ссылку');
+            $item['href'] = $run['href'];
+        }
+        $result[] = $item;
+    }
+    $text = implode('', array_column($result, 'text'));
+    if (trim($text) === '' || mb_strlen($text) > 10000) fail('Проверьте длину текста');
+    return $result;
+}
+
+function validWebLink(mixed $url): bool
+{
+    return is_string($url) && filter_var($url, FILTER_VALIDATE_URL) && in_array(parse_url($url, PHP_URL_SCHEME), ['http','https'], true);
 }
 
 function validDetail(mixed $detail): ?array
@@ -380,11 +333,12 @@ function validDetail(mixed $detail): ?array
     if (!is_array($detail)) fail('Проверьте данные страницы кейса');
     $slug = trim((string) ($detail['slug'] ?? ''));
     $title = trim((string) ($detail['title'] ?? ''));
-    $description = trim((string) ($detail['description'] ?? ''));
+    $isStages = ($detail['layout'] ?? '') === 'stages';
+    $description = $isStages ? stageText($detail['description'] ?? null) : trim((string) ($detail['description'] ?? ''));
     $multipleTasks = ($detail['multipleTasks'] ?? false) === true;
     $tasks = $detail['tasks'] ?? null;
     if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) || strlen($slug) > 80 || $slug === 'detail') fail('Адрес страницы: латиница, цифры и дефисы, до 80 символов');
-    if ($title === '' || mb_strlen($title) > 200 || $description === '' || mb_strlen($description) > 5000) fail('Проверьте заголовок и описание страницы');
+    if ($title === '' || mb_strlen($title) > 200 || $description === '' || (is_string($description) && mb_strlen($description) > 10000)) fail('Проверьте заголовок и описание страницы');
     if (!is_array($tasks) || !array_is_list($tasks) || !$tasks || (!$multipleTasks && count($tasks) !== 1)) fail('Добавьте задачи страницы');
     $cleanTasks = [];
     foreach ($tasks as $task) {
@@ -393,6 +347,10 @@ function validDetail(mixed $detail): ?array
         if (($multipleTasks && $taskTitle === '') || mb_strlen($taskTitle) > 200) fail('Проверьте название задачи');
         $copy = [];
         foreach (['problem', 'task', 'process', 'result'] as $field) {
+            if (($detail['layout'] ?? '') === 'stages') {
+                $copy[$field] = stageText($task[$field] ?? null);
+                continue;
+            }
             $copy[$field] = trim((string) ($task[$field] ?? ''));
             if ($copy[$field] === '' || mb_strlen($copy[$field]) > 10000) fail('Заполните все поля задачи (до 10000 символов каждое)');
         }
@@ -422,19 +380,33 @@ function validDetail(mixed $detail): ?array
                 $cleanButtons[] = ['label' => $label, 'href' => $buttonHref];
             }
             if (!$cleanImages && !$cleanButtons) fail('Добавьте изображение или кнопку в подзадачу');
-            $cleanSections[] = ['title' => $sectionTitle, 'columns' => $columns, 'images' => $cleanImages, 'buttons' => $cleanButtons];
+            $extra = [];
+            if (($detail['layout'] ?? '') === 'stages') {
+                if ($sectionTitle === '' || count($cleanImages) < 2) fail('Укажите заголовок и минимум два изображения');
+                $extra['result'] = stageText($section['result'] ?? null);
+            }
+            $cleanSections[] = [...$extra, 'title' => $sectionTitle, 'columns' => $columns, 'images' => $cleanImages, 'buttons' => $cleanButtons];
         }
         $cleanTasks[] = ['title' => $multipleTasks ? $taskTitle : '', ...$copy, 'sections' => $cleanSections];
     }
-    return ['slug' => $slug, 'title' => $title, 'description' => $description, 'multipleTasks' => $multipleTasks, 'tasks' => $cleanTasks];
+    $extra = [];
+    if (($detail['layout'] ?? '') === 'stages') {
+        $cta = $detail['cta'] ?? [];
+        $label = trim((string) ($cta['label'] ?? ''));
+        $href = $cta['href'] ?? '';
+        if (($label !== '' || $href !== '') && (!$label || !validWebLink($href))) fail('Проверьте кнопку страницы');
+        $extra = ['layout' => 'stages', 'cta' => ['label' => $label, 'href' => $href]];
+    }
+    return [...$extra, 'slug' => $slug, 'title' => $title, 'description' => $description, 'multipleTasks' => $multipleTasks, 'tasks' => $cleanTasks];
 }
 
 function rowsToCases(PDO $db): array
 {
-    $rows = $db->query('SELECT id,title,description,categories,tags,image,href,detail_json,featured FROM cases ORDER BY position ASC,created_at ASC')->fetchAll();
+    $rows = $db->query('SELECT id,title,description,categories,tags,image,href,detail_json,featured FROM stage_cases ORDER BY position ASC,created_at ASC')->fetchAll();
     foreach ($rows as &$row) {
         $row['categories'] = json_decode((string) $row['categories'], true) ?: [];
         $row['tags'] = json_decode((string) $row['tags'], true) ?: [];
+        $row['homePosition'] = (int) $row['featured'];
         $row['featured'] = (bool) $row['featured'];
         $row['detail'] = $row['detail_json'] ? json_decode((string) $row['detail_json'], true) : null;
         unset($row['detail_json']);
@@ -491,7 +463,7 @@ try {
 
     if ($path === 'api/cases' && $method === 'GET') respond(rowsToCases(database($config)));
     if ($path === 'api/categories' && $method === 'GET') {
-        $rows = database($config)->query('SELECT id,label,position FROM case_categories ORDER BY position,id')->fetchAll();
+        $rows = database($config)->query('SELECT id,label,position FROM stage_case_categories ORDER BY position,id')->fetchAll();
         respond($rows);
     }
 
@@ -563,13 +535,28 @@ try {
             respond(['image' => '/uploads/cases/' . $filename], 201);
         }
 
+        if ($path === 'api/admin/home-cases' && $method === 'PUT') {
+            $ids = bodyJson()['ids'] ?? null;
+            if (!is_array($ids) || !array_is_list($ids) || count($ids) !== 3 || count(array_filter($ids, 'is_string')) !== 3 || count(array_unique($ids)) !== 3) fail('Выберите три разных кейса');
+            $db->beginTransaction();
+            $rows = $db->query('SELECT id,detail_json FROM stage_cases FOR UPDATE')->fetchAll();
+            $eligible = [];
+            foreach ($rows as $row) if ((json_decode($row['detail_json'] ?? '', true)['layout'] ?? '') === 'stages') $eligible[] = $row['id'];
+            if (array_diff($ids, $eligible)) fail('Один из кейсов недоступен', 409);
+            $db->exec('UPDATE stage_cases SET featured=0 WHERE featured<>0');
+            $update = $db->prepare('UPDATE stage_cases SET featured=? WHERE id=?');
+            foreach ($ids as $i => $id) $update->execute([$i+1, $id]);
+            $db->commit();
+            respond(['ids' => $ids]);
+        }
+
         if ($path === 'api/admin/cases/order' && $method === 'PUT') {
             $ids = bodyJson()['ids'] ?? null;
             if (!is_array($ids) || array_values($ids) !== $ids) fail('Некорректный порядок кейсов');
             foreach ($ids as $id) if (!is_string($id) || !preg_match('/^[a-zA-Z0-9-]{1,80}$/D', $id)) fail('Некорректный ID кейса');
             if (count($ids) !== count(array_unique($ids))) fail('Некорректный порядок кейсов');
             $db->beginTransaction();
-            $current = $db->query('SELECT id FROM cases FOR UPDATE')->fetchAll(PDO::FETCH_COLUMN);
+            $current = $db->query('SELECT id FROM stage_cases FOR UPDATE')->fetchAll(PDO::FETCH_COLUMN);
             $currentSorted = $current;
             $idsSorted = $ids;
             sort($currentSorted);
@@ -578,7 +565,7 @@ try {
                 $db->rollBack();
                 fail('Список кейсов изменился. Обновите страницу и повторите попытку', 409);
             }
-            $update = $db->prepare('UPDATE cases SET position=? WHERE id=?');
+            $update = $db->prepare('UPDATE stage_cases SET position=? WHERE id=?');
             foreach ($ids as $index => $id) $update->execute([$index, $id]);
             $db->commit();
             respond(['ok' => true]);
@@ -586,42 +573,47 @@ try {
 
         if ($path === 'api/admin/cases' && in_array($method, ['POST', 'PUT', 'DELETE'], true)) {
             $body = bodyJson();
+            $rank = 0;
+            $db->beginTransaction();
+            if ($method !== 'POST') {
+                $lookup = $db->prepare('SELECT featured FROM stage_cases WHERE id=? FOR UPDATE');
+                $lookup->execute([$body['id'] ?? '']);
+                $rank = (int) $lookup->fetchColumn();
+                if ($rank && ($method === 'DELETE' || ($body['detail']['layout'] ?? '') !== 'stages')) fail('Сначала замените кейс во вкладке «На главной»', 409);
+            }
             if ($method === 'DELETE') {
                 $id = (string) ($body['id'] ?? '');
                 if (!preg_match('/^[a-zA-Z0-9-]{1,80}$/', $id)) fail('Некорректный ID кейса');
-                $statement = $db->prepare('DELETE FROM cases WHERE id=?'); $statement->execute([$id]);
+                $statement = $db->prepare('DELETE FROM stage_cases WHERE id=?'); $statement->execute([$id]);
                 if (!$statement->rowCount()) fail('Кейс не найден', 404);
+                $db->commit();
                 respond(['id' => $id]);
             }
-            $categoryIds = $db->query("SELECT id FROM case_categories WHERE id <> 'all'")->fetchAll(PDO::FETCH_COLUMN);
+            $categoryIds = $db->query("SELECT id FROM stage_case_categories WHERE id <> 'all'")->fetchAll(PDO::FETCH_COLUMN);
             $item = validCase($body, $categoryIds);
             if ($item['detail']) {
                 $slugPath = '/cases/' . $item['detail']['slug'] . '/';
-                $existing = $db->query('SELECT id,detail_json FROM cases WHERE detail_json IS NOT NULL')->fetchAll();
+                $existing = $db->query('SELECT id,detail_json FROM stage_cases WHERE detail_json IS NOT NULL')->fetchAll();
                 foreach ($existing as $row) {
                     $other = json_decode((string) $row['detail_json'], true);
                     if (($other['slug'] ?? '') === $item['detail']['slug'] && ($method !== 'PUT' || $row['id'] !== (string) ($body['id'] ?? ''))) fail('Такой адрес страницы уже занят', 409);
                 }
                 $item['href'] = $slugPath;
             }
-            if ($item['featured']) {
-                $query = $db->prepare('SELECT COUNT(*) FROM cases WHERE featured=1 AND id<>?');
-                $query->execute([$method === 'PUT' ? (string) ($body['id'] ?? '') : '']);
-                if ((int) $query->fetchColumn() >= 4) fail('На главной можно показывать не больше четырёх кейсов', 409);
-            }
             if ($method === 'POST') {
                 $id = 'case-' . bin2hex(random_bytes(12));
-                $position = (int) $db->query('SELECT COALESCE(MAX(position),-1)+1 FROM cases')->fetchColumn();
-                $query = $db->prepare('INSERT INTO cases (id,position,title,description,categories,tags,image,href,detail_json,featured) VALUES (?,?,?,?,?,?,?,?,?,?)');
-                $query->execute([$id,$position,$item['title'],$item['description'],json_encode($item['categories'],JSON_UNESCAPED_UNICODE),json_encode($item['tags'],JSON_UNESCAPED_UNICODE),$item['image'],$item['href'], $item['detail'] ? json_encode($item['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) : null,$item['featured'] ? 1 : 0]);
+                $position = (int) $db->query('SELECT COALESCE(MAX(position),-1)+1 FROM stage_cases')->fetchColumn();
+                $query = $db->prepare('INSERT INTO stage_cases (id,position,title,description,categories,tags,image,href,detail_json,featured) VALUES (?,?,?,?,?,?,?,?,?,?)');
+                $query->execute([$id,$position,$item['title'],$item['description'],json_encode($item['categories'],JSON_UNESCAPED_UNICODE),json_encode($item['tags'],JSON_UNESCAPED_UNICODE),$item['image'],$item['href'], $item['detail'] ? json_encode($item['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) : null,$rank]);
             } else {
                 $id = (string) ($body['id'] ?? '');
                 if (!preg_match('/^[a-zA-Z0-9-]{1,80}$/', $id)) fail('Некорректный ID кейса');
-                $query = $db->prepare('UPDATE cases SET title=?,description=?,categories=?,tags=?,image=?,href=?,detail_json=?,featured=? WHERE id=?');
-                $query->execute([$item['title'],$item['description'],json_encode($item['categories'],JSON_UNESCAPED_UNICODE),json_encode($item['tags'],JSON_UNESCAPED_UNICODE),$item['image'],$item['href'],$item['detail'] ? json_encode($item['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) : null,$item['featured'] ? 1 : 0,$id]);
-                if (!$query->rowCount() && !$db->query('SELECT 1 FROM cases WHERE id=' . $db->quote($id))->fetchColumn()) fail('Кейс не найден', 404);
+                $query = $db->prepare('UPDATE stage_cases SET title=?,description=?,categories=?,tags=?,image=?,href=?,detail_json=?,featured=? WHERE id=?');
+                $query->execute([$item['title'],$item['description'],json_encode($item['categories'],JSON_UNESCAPED_UNICODE),json_encode($item['tags'],JSON_UNESCAPED_UNICODE),$item['image'],$item['href'],$item['detail'] ? json_encode($item['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) : null,$rank,$id]);
+                if (!$query->rowCount() && !$db->query('SELECT 1 FROM stage_cases WHERE id=' . $db->quote($id))->fetchColumn()) fail('Кейс не найден', 404);
             }
-            respond(['id' => $id], $method === 'POST' ? 201 : 200);
+            $db->commit();
+            respond(['id' => $id, 'homePosition' => $rank, 'featured' => (bool) $rank], $method === 'POST' ? 201 : 200);
         }
 
         if ($path === 'api/admin/categories' && in_array($method, ['POST', 'PUT', 'DELETE'], true)) {
@@ -629,17 +621,17 @@ try {
             if ($method === 'POST') {
                 $label = validLabel($body['label'] ?? '');
                 if (!$label) fail('Название обязательно и должно быть короче 40 символов');
-                $rows = $db->query('SELECT id,label FROM case_categories')->fetchAll();
+                $rows = $db->query('SELECT id,label FROM stage_case_categories')->fetchAll();
                 if (count($rows) >= 21) fail('Можно создать не больше двадцати вкладок');
                 foreach ($rows as $row) if (mb_strtolower($row['label'], 'UTF-8') === mb_strtolower($label, 'UTF-8')) fail('Вкладка с таким названием уже существует');
                 $id = 'category-' . bin2hex(random_bytes(12));
-                $position = (int) $db->query('SELECT COALESCE(MAX(position),0)+1 FROM case_categories')->fetchColumn();
-                $query = $db->prepare('INSERT INTO case_categories (id,label,position) VALUES (?,?,?)'); $query->execute([$id,$label,$position]);
+                $position = (int) $db->query('SELECT COALESCE(MAX(position),0)+1 FROM stage_case_categories')->fetchColumn();
+                $query = $db->prepare('INSERT INTO stage_case_categories (id,label,position) VALUES (?,?,?)'); $query->execute([$id,$label,$position]);
                 respond(['id' => $id], 201);
             }
             if ($method === 'PUT') {
                 $items = is_array($body['categories'] ?? null) ? $body['categories'] : [];
-                $current = $db->query('SELECT id FROM case_categories')->fetchAll(PDO::FETCH_COLUMN);
+                $current = $db->query('SELECT id FROM stage_case_categories')->fetchAll(PDO::FETCH_COLUMN);
                 $ids = array_map(static fn($item) => (string) ($item['id'] ?? ''), $items);
                 $positions = array_map(static fn($item) => (int) ($item['position'] ?? 0), $items);
                 $labels = array_map(static fn($item) => validLabel($item['label'] ?? ''), $items);
@@ -649,7 +641,7 @@ try {
                 $allIndex = array_search('all', $ids, true);
                 if ($allIndex === false || $positions[$allIndex] !== 1) fail('Вкладка «Все» должна оставаться первой');
                 $db->beginTransaction();
-                $update = $db->prepare('UPDATE case_categories SET label=?,position=? WHERE id=?');
+                $update = $db->prepare('UPDATE stage_case_categories SET label=?,position=? WHERE id=?');
                 foreach ($items as $index => $item) $update->execute([$labels[$index],$positions[$index],$ids[$index]]);
                 $db->commit();
                 respond(['ok' => true]);
@@ -657,15 +649,15 @@ try {
             $id = (string) ($body['id'] ?? '');
             if ($id === 'all') fail('Вкладку «Все» нельзя удалить');
             if (!preg_match('/^[a-zA-Z0-9-]{1,80}$/', $id)) fail('Некорректный ID вкладки');
-            $query = $db->prepare('SELECT id FROM case_categories WHERE id=?'); $query->execute([$id]);
+            $query = $db->prepare('SELECT id FROM stage_case_categories WHERE id=?'); $query->execute([$id]);
             if (!$query->fetch()) fail('Вкладка не найдена', 404);
             $db->beginTransaction();
-            foreach ($db->query('SELECT id,categories FROM cases')->fetchAll() as $case) {
+            foreach ($db->query('SELECT id,categories FROM stage_cases')->fetchAll() as $case) {
                 $categories = json_decode($case['categories'], true) ?: [];
                 $next = array_values(array_filter($categories, static fn($categoryId) => $categoryId !== $id));
-                if ($next !== $categories) { $update = $db->prepare('UPDATE cases SET categories=? WHERE id=?'); $update->execute([json_encode($next,JSON_UNESCAPED_UNICODE),$case['id']]); }
+                if ($next !== $categories) { $update = $db->prepare('UPDATE stage_cases SET categories=? WHERE id=?'); $update->execute([json_encode($next,JSON_UNESCAPED_UNICODE),$case['id']]); }
             }
-            $delete = $db->prepare('DELETE FROM case_categories WHERE id=?'); $delete->execute([$id]);
+            $delete = $db->prepare('DELETE FROM stage_case_categories WHERE id=?'); $delete->execute([$id]);
             $db->commit();
             respond(['id' => $id]);
         }

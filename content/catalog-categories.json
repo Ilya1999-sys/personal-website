@@ -1,0 +1,27 @@
+[
+  {
+    "id": "all",
+    "label": "Все",
+    "position": 1
+  },
+  {
+    "id": "uxui",
+    "label": "UXUI и продуктовый",
+    "position": 2
+  },
+  {
+    "id": "ai",
+    "label": "AI проекты",
+    "position": 3
+  },
+  {
+    "id": "web",
+    "label": "Веб-дизайн",
+    "position": 4
+  },
+  {
+    "id": "other",
+    "label": "Другое",
+    "position": 5
+  }
+]
