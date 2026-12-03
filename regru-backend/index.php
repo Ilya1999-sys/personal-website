@@ -107,6 +107,29 @@ function database(array $config): PDO
             }
             $pdo->commit();
         }
+        if (!$pdo->query("SELECT id FROM portfolio_migrations WHERE id='case-copy-20261203'")->fetch()) {
+            $pdo->beginTransaction();
+            if ($pdo->exec("INSERT IGNORE INTO portfolio_migrations (id) VALUES ('case-copy-20261203')")) {
+                $read = $pdo->prepare('SELECT detail_json FROM stage_cases WHERE id=? FOR UPDATE');
+                $write = $pdo->prepare('UPDATE stage_cases SET detail_json=? WHERE id=?');
+                foreach ([
+                    'case-001' => ['реальнхы', 'реальных'],
+                    'case-row-filter' => ['ошибками перестали', 'ошибкам перестали'],
+                    'case-005' => ['все нужны для', 'все нужные для'],
+                ] as $id => [$old, $new]) {
+                    $read->execute([$id]);
+                    $json = $read->fetchColumn();
+                    if (!$json) continue;
+                    $detail = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+                    array_walk_recursive($detail, static function (&$value) use ($old, $new) {
+                        if (is_string($value)) $value = str_replace($old, $new, $value);
+                    });
+                    $updated = json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                    if ($detail !== json_decode($json, true)) $write->execute([$updated, $id]);
+                }
+            }
+            $pdo->commit();
+        }
         return $pdo;
     } catch (PDOException $error) {
         error_log('Portfolio database error at ' . $stage . ': ' . $error->getMessage());

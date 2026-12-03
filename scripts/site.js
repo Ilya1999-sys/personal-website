@@ -26,12 +26,13 @@ const escapeHtml = (value = "") => String(value).replace(/[&<>"']/g, (char) => (
 
 // Keep short Russian prepositions and conjunctions with the following word.
 // This runs on rendered text nodes, so it also covers content added later by the page.
-const shortFunctionWords = /(^|[^\p{L}\p{N}_])(а|и|в|к|о|с|у|за|на|по|из|от|до|во|со|ко|об|без|для|над|под|при|про)([ \t\r\n]+)/giu;
+const shortFunctionWords = /(?<![\p{L}\p{N}_])(а|и|в|к|о|с|у|за|на|по|из|от|до|во|со|ко|об|без|для|над|под|при|про|через|перед|между|безо|из-за|из-под|но|не)(?:[ \t]+)/giu;
 const excludedTypographyElements = "script, style, textarea, input, code, pre, kbd, samp, svg, [contenteditable='true'], .no-nbsp";
 
 function fixWidowsInTextNode(node) {
   if (node.nodeType !== Node.TEXT_NODE || !node.nodeValue || node.parentElement?.closest(excludedTypographyElements)) return;
-  node.nodeValue = node.nodeValue.replace(shortFunctionWords, "$1$2\u00a0");
+  const updated = node.nodeValue.replace(shortFunctionWords, "$1\u00a0");
+  if (updated !== node.nodeValue) node.nodeValue = updated;
 }
 
 function fixWidowsInTree(rootNode) {
@@ -126,8 +127,8 @@ function homePage() {
       <div class="hero-copy">
         <img class="hero-avatar" src="/images/portrait.jpeg?v=20261020-hq" alt="Илья Поликарпов" width="160" height="160" />
         <div class="hero-copy__text">
-          <h1>Я middle+/senior UX/UI и продуктовый дизайнер с практическим опытом более 5 лет</h1>
-          <p>Есть 3 года опыта работы над веб-приложением, где отвечал за весь дизайн-процесс в продуктовой команде с разработчиками, аналитиками, маркетингом и продажами. В течение 7 лет занимаюсь фриланс-проектами, где в основном беру заказы по UX/UI и маркетинговому дизайну. А также в качестве подработок пишу экспертные статьи по дизайну для онлайн-журнала «Tilda Education».</p>
+          <h1>UX/UI и продуктовый дизайнер B2B и B2C интерфейсов с опытом в сфере образования, аналитики и спорта</h1>
+          <p>Есть 3 года опыта работы над веб-приложением, где отвечал за весь дизайн-процесс в продуктовой команде с разработчиками, аналитиками, маркетингом и продажами. В течение 7 лет занимаюсь фриланс-проектами, где в основном беру заказы по UX/UI и маркетинговому дизайну в сфере образования. А также много реализованных проектов в сфере ИИ.</p>
         </div>
       </div>
     </section>
@@ -259,10 +260,11 @@ if (originalNav) {
 fixWidowsInTree(root);
 const typographyObserver = new MutationObserver((mutations) => {
   for (const mutation of mutations) {
+    if (mutation.type === "characterData") fixWidowsInTextNode(mutation.target);
     for (const addedNode of mutation.addedNodes) fixWidowsInTree(addedNode);
   }
 });
-typographyObserver.observe(document.body, { childList: true, subtree: true });
+typographyObserver.observe(document.body, { childList: true, characterData: true, subtree: true });
 
 document.querySelectorAll(".filter-button").forEach((button) => {
   button.addEventListener("click", () => {
