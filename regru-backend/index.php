@@ -402,11 +402,12 @@ function validDetail(mixed $detail): ?array
                 if ($label === '' || mb_strlen($label) > 120 || !filter_var($buttonHref, FILTER_VALIDATE_URL) || parse_url($buttonHref, PHP_URL_SCHEME) !== 'https') fail('Проверьте название и HTTPS-ссылку кнопки');
                 $cleanButtons[] = ['label' => $label, 'href' => $buttonHref];
             }
-            if (!$cleanImages && !$cleanButtons) fail('Добавьте изображение или кнопку в подзадачу');
             $extra = [];
             if (($detail['layout'] ?? '') === 'stages') {
-                if ($sectionTitle === '' || count($cleanImages) < 2) fail('Укажите заголовок и минимум два изображения');
+                if ($sectionTitle === '') fail('Укажите заголовок этапа');
                 $extra['result'] = stageText($section['result'] ?? null);
+            } elseif (!$cleanImages && !$cleanButtons) {
+                fail('Добавьте изображение или кнопку в подзадачу');
             }
             $cleanSections[] = [...$extra, 'title' => $sectionTitle, 'columns' => $columns, 'images' => $cleanImages, 'buttons' => $cleanButtons];
         }

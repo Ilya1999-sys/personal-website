@@ -50,9 +50,9 @@ export function createStageEditor({ api, message }) {
       task.sections.map((stage, i) => `<section class="admin-detail-card" data-stage="${i}"><div class="admin-detail-card__heading"><h4>Этап ${i+1}</h4>
         <div class="admin-detail-card__actions"><button type="button" data-action="up" aria-label="Поднять этап" ${i===0?"disabled":""}>↑</button><button type="button" data-action="down" aria-label="Опустить этап" ${i===task.sections.length-1?"disabled":""}>↓</button><button type="button" data-action="remove" ${task.sections.length===1?"disabled":""}>Удалить этап</button></div></div>
         ${field("Заголовок этапа","title",stage.title)}
-        <label class="admin-field"><span>Изображений в ряду на десктопе</span><select data-field="columns">${[3,4].map(n=>`<option value="${n}" ${n===stage.columns?"selected":""}>${n}</option>`).join("")}</select></label>
+        <label class="admin-field"><span>Колонки галереи на компьютере</span><select data-field="columns">${[3,4].map(n=>`<option value="${n}" ${n===stage.columns?"selected":""}>${n}</option>`).join("")}</select></label>
         <div class="admin-detail-images">${stage.images.map((image,index)=>`<div class="admin-detail-image" data-image="${index}"><img src="${escapeHtml(image.src)}" alt=""><label class="admin-field">Описание изображения<input data-field="alt" value="${escapeHtml(image.alt)}"></label><button type="button" data-action="remove-image">Убрать изображение</button></div>`).join("")}</div>
-        <label class="admin-detail-upload">Добавить изображения (от двух на этап)<input type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+        <label class="admin-detail-upload">Добавить фото — одно или несколько<input type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
         ${rich("Результат этапа","result",stage.result)}</section>`).join("") +
       '<button class="admin-add-button" data-action="add" type="button">+ Добавить этап</button>' + rich("Общий итог", "result", task.result);
     refresh();
@@ -149,7 +149,7 @@ export function createStageEditor({ api, message }) {
       const task = detail.tasks[0];
       if (![task.problem,task.task,task.process,task.result].every(hasText)) throw Error("Заполните проблему, задачу, решение и общий итог.");
       for (const [i,stage] of task.sections.entries()) {
-        if (!stage.title.trim() || !hasText(stage.result) || stage.images.length<2) throw Error(`Этап ${i+1}: нужны заголовок, минимум два изображения и результат.`);
+        if (!stage.title.trim() || !hasText(stage.result)) throw Error(`Этап ${i+1}: нужны заголовок и результат.`);
       }
       return structuredClone(detail);
     }, getMode: () => mode.value,
