@@ -54,10 +54,11 @@ function icon(name) {
 function header() {
   const casesCurrent = ["cases", "loginom-case", "event-case", "case-detail"].includes(page) ? ' aria-current="page"' : "";
   const contactsCurrent = page === "contacts" ? ' aria-current="page"' : "";
-  return `<header class="site-nav">
+  return `<header class="site-nav${detailCase?.detail ? " site-nav--case" : ""}">
     <div class="nav-left">
       <a class="brand" href="/" aria-label="Илья П.">Илья П.</a>
       <nav class="nav-links" aria-label="Основная навигация">
+        ${detailCase?.detail ? '<a class="nav-back" href="/cases/"><picture aria-hidden="true"><source media="(max-width: 767px)" srcset="/images/nav-back-mobile.svg"><img src="/images/nav-back-desktop.svg" alt=""></picture>Назад</a>' : ""}
         <a href="/cases/"${casesCurrent}>Кейсы</a>
         <a href="/contacts/"${contactsCurrent}>Контакты</a>
       </nav>
@@ -208,15 +209,7 @@ if (originalNav) {
   floatingNav.className = "floating-nav-shell";
   floatingNav.setAttribute("aria-hidden", "true");
   floatingNav.inert = true;
-  const returningHeader = originalNav.cloneNode(true);
-  if (detailCase?.detail) {
-    const back = document.createElement("a");
-    back.className = "nav-back";
-    back.href = "/cases/";
-    back.innerHTML = '<picture aria-hidden="true"><source media="(max-width: 767px)" srcset="/images/nav-back-mobile.svg"><img src="/images/nav-back-desktop.svg" alt=""></picture>Назад';
-    returningHeader.querySelector(".nav-links").prepend(back);
-  }
-  floatingNav.append(returningHeader);
+  floatingNav.append(originalNav.cloneNode(true));
   document.body.append(floatingNav);
 
   let originalNavBottom = originalNav.getBoundingClientRect().bottom + window.scrollY;
