@@ -150,8 +150,8 @@ img { display: block; max-width: 100%; }
 }
 
 .floating-nav-shell .site-nav {
-  background: var(--background-1);
-  box-shadow: 0 12px 32px rgb(2 4 6 / 14%);
+  background: #eaeced;
+  border: 1px solid #ced2d3;
 }
 
 .nav-left, .nav-links, .nav-actions {
@@ -184,6 +184,11 @@ img { display: block; max-width: 100%; }
 }
 
 .nav-links a:hover, .nav-links a[aria-current="page"] { color: var(--accent-1); }
+
+.nav-links .nav-back { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); }
+.nav-links .nav-back:hover { color: var(--accent-1); }
+.nav-back img { display: block; }
+.floating-nav-shell .nav-links a[aria-current="page"]:not(:hover) { color: var(--text-primary); }
 
 .button {
   min-height: 54px;
@@ -606,11 +611,11 @@ h1, h2, h3, h4, p { margin: 0; }
   .hero-panel, .page-heading { padding: 8px 8px 20px; border-radius: 24px; }
   .site-nav { min-height: 0; padding: var(--space-xs); display: flex; align-items: stretch; flex-direction: column; justify-content: flex-start; gap: var(--space-l); border-radius: var(--radius-m); }
   .floating-nav-shell { padding: max(8px, env(safe-area-inset-top)) calc(var(--page-gutter) + 8px) 0; }
-  .floating-nav-shell .site-nav { flex-direction: row; align-items: center; min-height: 52px; }
-  .floating-nav-shell .nav-left { padding: 0 4px; }
-  .floating-nav-shell .brand { padding-left: 0; }
-  .floating-nav-shell .nav-links { gap: 12px; }
-  .floating-nav-shell .nav-actions { display: none; }
+  .floating-nav-shell .nav-left { display: grid; grid-template-columns: 1fr auto auto; column-gap: var(--space-m); row-gap: var(--space-m); padding: var(--space-xs) 0 0; }
+  .floating-nav-shell .brand { padding-left: calc(var(--space-xs) + var(--space-s)); }
+  .floating-nav-shell .nav-links { display: contents; }
+  .floating-nav-shell .nav-links a:last-child { margin-right: var(--space-xs); }
+  .floating-nav-shell .nav-back { grid-column: 1 / -1; grid-row: 2; justify-self: start; gap: var(--space-xs); }
   .nav-left { width: 100%; justify-content: space-between; gap: 8px; padding: var(--space-xs) var(--space-xs) 0; }
   .nav-links { gap: var(--space-m); }
   .brand { padding-left: var(--space-s); font-size: var(--type-t1-size); line-height: var(--type-t1-line); }

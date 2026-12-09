@@ -127,7 +127,7 @@ function homePage() {
       <div class="hero-copy">
         <img class="hero-avatar" src="/images/portrait.jpeg?v=20261020-hq" alt="Илья Поликарпов" width="160" height="160" />
         <div class="hero-copy__text">
-          <h1>UX/UI и продуктовый дизайнер B2B и B2C интерфейсов с опытом в сфере образования, медиа, аналитики и спорта</h1>
+          <h1>UX/UI дизайнер B2B и B2C интерфейсов с опытом в сфере образования, медиа, аналитики и спорта</h1>
           <p>Есть 3 года опыта работы над веб-приложением, где отвечал за весь дизайн-процесс в продуктовой команде с разработчиками, аналитиками, маркетингом и продажами. В течение 7 лет занимаюсь фриланс-проектами, где в основном беру заказы по UX/UI и маркетинговому дизайну в сфере образования. А также много реализованных проектов в сфере ИИ.</p>
         </div>
       </div>
@@ -208,7 +208,15 @@ if (originalNav) {
   floatingNav.className = "floating-nav-shell";
   floatingNav.setAttribute("aria-hidden", "true");
   floatingNav.inert = true;
-  floatingNav.append(originalNav.cloneNode(true));
+  const returningHeader = originalNav.cloneNode(true);
+  if (detailCase?.detail) {
+    const back = document.createElement("a");
+    back.className = "nav-back";
+    back.href = "/cases/";
+    back.innerHTML = '<picture aria-hidden="true"><source media="(max-width: 767px)" srcset="/images/nav-back-mobile.svg"><img src="/images/nav-back-desktop.svg" alt=""></picture>Назад';
+    returningHeader.querySelector(".nav-links").prepend(back);
+  }
+  floatingNav.append(returningHeader);
   document.body.append(floatingNav);
 
   let originalNavBottom = originalNav.getBoundingClientRect().bottom + window.scrollY;
