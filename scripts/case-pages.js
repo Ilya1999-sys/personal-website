@@ -19,7 +19,10 @@ function mediaSection(section) {
   const columns = Number(section.columns) === 4 ? 4 : 3;
   return `<section class="case-detail__media">
     ${section.title ? `<h3>${escape(section.title)}</h3>` : ""}
-    ${images.length ? `<div class="case-detail__gallery${columns === 4 ? " case-detail__gallery--ads" : ""}" aria-label="${escape(title)}">${images.map((image, index) => `<figure><img src="${escape(imageSource(image.src))}" alt="${escape(image.alt || `${title} — изображение ${index + 1}`)}" loading="lazy" decoding="async" /></figure>`).join("")}</div>` : ""}
+    ${images.length ? `<div class="case-detail__gallery${columns === 4 ? " case-detail__gallery--ads" : ""}" aria-label="${escape(title)}">${images.map((image, index) => {
+      const alt = escape(image.alt || `${title} — изображение ${index + 1}`);
+      return `<figure><button type="button" class="gallery-open" aria-label="Увеличить: ${alt}" aria-haspopup="dialog"><img src="${escape(imageSource(image.src))}" alt="${alt}" loading="lazy" decoding="async" /></button></figure>`;
+    }).join("")}</div>` : ""}
   </section>${buttons.length ? `<div class="case-detail__landing-links" aria-label="Ссылки проекта">${buttons.map((button) => `<a class="case-detail__landing-button" href="${escape(button.href)}" target="_blank" rel="noopener noreferrer">${escape(button.label)}</a>`).join("")}</div>` : ""}`;
 }
 
@@ -58,4 +61,34 @@ export function caseDetailPage(item, header, footer) {
     ${tasks.length > 1 ? `<div class="case-detail__tasks">${tasks.slice(1).map((task, index) => taskSection(task, index + 1, detail.multipleTasks)).join("")}</div>` : ""}
     ${footer()}
   </main>`;
+}
+
+export function enableImageViewer(root) {
+  if (!root.querySelector(".gallery-open")) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "image-viewer";
+  dialog.setAttribute("aria-label", "Просмотр изображения");
+  dialog.innerHTML = `<button type="button" class="button button-primary image-viewer__close" aria-label="Закрыть" autofocus>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+  </button><div class="image-viewer__canvas"><img class="image-viewer__image" alt=""></div>`;
+  document.body.append(dialog);
+  const enlarged = dialog.querySelector("img");
+  let opener;
+  root.addEventListener("click", event => {
+    const button = event.target.closest(".gallery-open");
+    if (!button) return;
+    opener = button;
+    const image = button.querySelector("img");
+    enlarged.src = image.currentSrc || image.src;
+    enlarged.alt = image.alt;
+    dialog.showModal();
+    enlarged.parentElement.scrollTop = 0;
+  });
+  dialog.addEventListener("click", event => {
+    if (event.target !== enlarged) dialog.close();
+  });
+  dialog.addEventListener("close", () => {
+    enlarged.removeAttribute("src");
+    opener?.focus({ preventScroll: true });
+  });
 }

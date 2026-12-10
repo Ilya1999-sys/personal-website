@@ -1,5 +1,5 @@
 import { categories as staticCategories, contactCards, experience, links, programs } from "./data.js?v=20261202-stages";
-import { caseDetailPage } from "./case-pages.js?v=20261202-stages";
+import { caseDetailPage, enableImageViewer } from "./case-pages.js?v=20261210-gallery";
 import { caseHrefFor } from "./case-detail-data.js";
 
 async function loadCases() {
@@ -202,6 +202,8 @@ if (page === "case-detail" && detailCase?.detail) {
   document.title = `${detailCase.detail.title} — Илья Поликарпов`;
   document.querySelector('meta[name="description"]')?.setAttribute("content", Array.isArray(detailCase.detail.description) ? detailCase.detail.description.map(run => run.text).join("") : detailCase.detail.description);
 }
+
+enableImageViewer(root);
 
 const originalNav = root.querySelector(".site-nav");
 if (originalNav) {
