@@ -130,6 +130,22 @@ function database(array $config): PDO
             }
             $pdo->commit();
         }
+        $source = dirname(__DIR__) . '/content/ozon-restored.json';
+        if (is_file($source) && !$pdo->query("SELECT id FROM portfolio_migrations WHERE id='restore-ozon-v1'")->fetch()) {
+            $row = json_decode(file_get_contents($source), true, 512, JSON_THROW_ON_ERROR);
+            $pdo->beginTransaction();
+            if ($pdo->exec("INSERT IGNORE INTO portfolio_migrations (id) VALUES ('restore-ozon-v1')")) {
+                $path = '/cases/' . $row['detail']['slug'] . '/';
+                $existing = $pdo->prepare('SELECT id FROM stage_cases WHERE id=? OR href=?');
+                $existing->execute([$row['id'], $path]);
+                if (!$existing->fetch()) {
+                    $position = (int) $pdo->query('SELECT COALESCE(MAX(position),-1)+1 FROM stage_cases')->fetchColumn();
+                    $insert = $pdo->prepare('INSERT INTO stage_cases (id,position,title,description,categories,tags,image,href,detail_json,featured) VALUES (?,?,?,?,?,?,?,?,?,0)');
+                    $insert->execute([$row['id'],$position,$row['title'],$row['description'],json_encode($row['categories']),json_encode($row['tags']),$row['image'],$path,json_encode($row['detail'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+                }
+            }
+            $pdo->commit();
+        }
         return $pdo;
     } catch (PDOException $error) {
         error_log('Portfolio database error at ' . $stage . ': ' . $error->getMessage());

@@ -20,7 +20,7 @@ await cp(path.join(siteDir, "regru-backend", "root.htaccess"), path.join(outputD
 await cp(path.join(siteDir, "regru-backend", "config.example.php"), path.join(outputDir, "api", "config.example.php"));
 
 await mkdir(path.join(outputDir, "content"), { recursive: true });
-for (const name of ["case-preview.json", "catalog-categories.json"]) {
+for (const name of ["case-preview.json", "catalog-categories.json", "ozon-restored.json"]) {
   await cp(path.join(siteDir, "content", name), path.join(outputDir, "content", name));
 }
 console.log(`REG.RU web root prepared at ${outputDir}`);
