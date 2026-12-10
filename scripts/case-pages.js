@@ -64,29 +64,66 @@ export function caseDetailPage(item, header, footer) {
 }
 
 export function enableImageViewer(root) {
-  if (!root.querySelector(".gallery-open")) return;
+  const buttons = Array.from(root.querySelectorAll(".gallery-open"));
+  if (!buttons.length) return;
   const dialog = document.createElement("dialog");
   dialog.className = "image-viewer";
   dialog.setAttribute("aria-label", "Просмотр изображения");
   dialog.innerHTML = `<button type="button" class="button button-primary image-viewer__close" aria-label="Закрыть" autofocus>
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
   </button><div class="image-viewer__canvas"><img class="image-viewer__image" alt=""></div>`;
+  if (buttons.length > 1) {
+    for (const [step, label, path] of [[-1, "Предыдущее изображение", "m15 5-7 7 7 7"], [1, "Следующее изображение", "m9 5 7 7-7 7"]]) {
+      dialog.insertAdjacentHTML("beforeend", `<button type="button" class="button button-primary image-viewer__arrow" data-step="${step}" aria-label="${label}">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>
+      </button>`);
+    }
+  }
   document.body.append(dialog);
   const enlarged = dialog.querySelector("img");
+  const canvas = enlarged.parentElement;
+  let index = 0;
   let opener;
+  let touchStart;
+  function showImage(next) {
+    index = (next + buttons.length) % buttons.length;
+    const image = buttons[index].querySelector("img");
+    enlarged.src = image.currentSrc || image.src;
+    enlarged.alt = image.alt;
+    canvas.scrollTop = 0;
+  }
   root.addEventListener("click", event => {
     const button = event.target.closest(".gallery-open");
     if (!button) return;
     opener = button;
-    const image = button.querySelector("img");
-    enlarged.src = image.currentSrc || image.src;
-    enlarged.alt = image.alt;
+    showImage(buttons.indexOf(button));
     dialog.showModal();
-    enlarged.parentElement.scrollTop = 0;
   });
   dialog.addEventListener("click", event => {
-    if (event.target !== enlarged) dialog.close();
+    const arrow = event.target.closest("[data-step]");
+    if (arrow) showImage(index + Number(arrow.dataset.step));
+    else if (event.target !== enlarged) dialog.close();
   });
+  dialog.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    showImage(index + (event.key === "ArrowLeft" ? -1 : 1));
+  });
+  canvas.addEventListener("touchstart", event => {
+    touchStart = event.touches.length === 1 ? event.touches[0] : null;
+  }, { passive: true });
+  canvas.addEventListener("touchcancel", () => { touchStart = null; });
+  canvas.addEventListener("touchend", event => {
+    const start = touchStart;
+    touchStart = null;
+    if (!start || event.touches.length || buttons.length < 2 || window.visualViewport?.scale > 1) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - start.clientX;
+    const dy = end.clientY - start.clientY;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    if (event.cancelable) event.preventDefault();
+    showImage(index + (dx < 0 ? 1 : -1));
+  }, { passive: false });
   dialog.addEventListener("close", () => {
     enlarged.removeAttribute("src");
     opener?.focus({ preventScroll: true });

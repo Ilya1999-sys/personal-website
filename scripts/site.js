@@ -1,5 +1,5 @@
 import { categories as staticCategories, contactCards, experience, links, programs } from "./data.js?v=20261202-stages";
-import { caseDetailPage, enableImageViewer } from "./case-pages.js?v=20261210-gallery";
+import { caseDetailPage, enableImageViewer } from "./case-pages.js?v=20261210-gallery-nav";
 import { caseHrefFor } from "./case-detail-data.js";
 
 async function loadCases() {

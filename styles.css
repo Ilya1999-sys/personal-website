@@ -854,13 +854,19 @@ html:has(.image-viewer[open]) { overflow: hidden; }
 .image-viewer__canvas { display: flex; flex-direction: column; overflow: auto; flex: 1; }
 .image-viewer::backdrop { background: rgb(17 22 28 / 90%); }
 .image-viewer__image { width: 100%; height: auto; flex: none; margin-block: auto; }
-.image-viewer .image-viewer__close {
+.image-viewer :is(.image-viewer__close, .image-viewer__arrow) {
   position: fixed;
-  top: max(8px, env(safe-area-inset-top));
-  right: max(12px, env(safe-area-inset-right));
+
   width: 44px;
   height: 44px;
   min-height: 44px;
   padding: 0;
   border-radius: var(--radius-xl);
 }
+
+.image-viewer__close { top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+.image-viewer__arrow { top: 50%; transform: translateY(-50%); }
+.image-viewer__arrow[data-step="-1"] { left: max(12px, env(safe-area-inset-left)); }
+.image-viewer__arrow[data-step="1"] { right: max(12px, env(safe-area-inset-right)); }
+.image-viewer__canvas { touch-action: pan-y pinch-zoom; }
+@media (hover: none) and (pointer: coarse) { .image-viewer__arrow { display: none; } }
