@@ -1,4 +1,4 @@
-import { createStageEditor } from "./stage-editor.js";
+import { createStageEditor } from "./stage-editor.js?v=20261214-image-order";
 
 const form = document.querySelector("#case-form");
 const list = document.querySelector("#admin-case-list");
