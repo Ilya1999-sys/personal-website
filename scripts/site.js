@@ -45,18 +45,12 @@ function fixWidowsInTree(rootNode) {
   while (walker.nextNode()) fixWidowsInTextNode(walker.currentNode);
 }
 
-function icon(name) {
-  if (name === "telegram") return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#229ED9"/><path d="m9 19.1 20-7.7c.9-.3 1.7.2 1.4 1.5l-3.4 16.2c-.2 1.1-.9 1.4-1.8.9l-5.4-4-2.6 2.5c-.3.3-.5.5-1 .5l.4-5.5L27 14c.5-.4-.1-.7-.7-.3l-12.8 8.1-5.5-1.7c-1.2-.4-1.2-1.2 1-2Z" fill="#fff"/></svg>';
-  if (name === "email") return '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 11.5h30v19H5z" fill="#fff"/><path d="M5 12l15 12 15-12" fill="none" stroke="#4285f4" stroke-width="4"/><path d="M5 12v18" stroke="#34a853" stroke-width="4"/><path d="M35 12v18" stroke="#fbbc04" stroke-width="4"/><path d="m5 12 8 6" stroke="#ea4335" stroke-width="4"/><path d="m35 12-8 6" stroke="#ea4335" stroke-width="4"/></svg>';
-  return '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 5h5l3 8-4 3a23 23 0 0 0 9 9l3-4 8 3v5c0 2-2 4-4 4C17 32 8 23 5 9c0-2 2-4 6-4Z" fill="#064bff"/></svg>';
-}
-
 function header() {
   const casesCurrent = ["cases", "loginom-case", "event-case", "case-detail"].includes(page) ? ' aria-current="page"' : "";
   const contactsCurrent = page === "contacts" ? ' aria-current="page"' : "";
   return `<header class="site-nav${detailCase?.detail ? " site-nav--case" : ""}">
     <div class="nav-left">
-      <a class="brand" href="/" aria-label="Илья П.">Илья П.</a>
+      <a class="brand" href="/">Илья Поликарпов</a>
       <nav class="nav-links" aria-label="Основная навигация">
         ${detailCase?.detail ? '<a class="nav-back" href="/cases/"><picture aria-hidden="true"><source media="(max-width: 767px)" srcset="/images/nav-back-mobile.svg"><img src="/images/nav-back-desktop.svg" alt=""></picture>Назад</a>' : ""}
         <a href="/cases/"${casesCurrent}>Кейсы</a>
@@ -84,15 +78,30 @@ function contactLinkMarkup({ title, value, href, kind }) {
 }
 
 function footer() {
-  return `<footer class="footer-panel">
-    <h2>Давайте сотрудничать и работать вместе</h2>
-    <p>Конечно, если посчитаете нужным, ведь навязываться — плохо.</p>
-    <div class="footer-links">
-      <a href="${links.telegram}" target="_blank" rel="noopener noreferrer">${icon("telegram")}<span>@ilya_uxui_design</span></a>
-      <a href="mailto:${links.email}">${icon("email")}<span>${links.email}</span></a>
-      <a href="tel:${links.phoneHref}">${icon("phone")}<span>${links.phone}</span></a>
+  return `<footer class="footer-panel portfolio-footer">
+    <h2>Связаться</h2>
+    <div class="portfolio-footer__row">
+      <div class="footer-links">
+        <a href="${links.telegram}" target="_blank" rel="noopener noreferrer">Телеграм</a>
+        <a href="mailto:${links.email}">Почта</a>
+        <a href="tel:${links.phoneHref}">Позвонить</a>
+      </div>
+      <small>Илья Поликарпов 2026©</small>
     </div>
   </footer>`;
+}
+
+function folioSection(id, title, slides) {
+  return `<section class="content-section folio-section" aria-labelledby="${id}-title">
+    <div class="folio-heading">
+      <h2 class="section-title" id="${id}-title">${title}</h2>
+      <div class="folio-controls">
+        <button class="button button-secondary" type="button" data-folio-step="-1" aria-controls="${id}" aria-label="Назад: ${title}" disabled>←</button>
+        <button class="button button-secondary" type="button" data-folio-step="1" aria-controls="${id}" aria-label="Далее: ${title}">→</button>
+      </div>
+    </div>
+    <div class="folio-track" id="${id}" tabindex="0" role="group" aria-labelledby="${id}-title">${slides.join("")}</div>
+  </section>`;
 }
 
 function makeCaseCard(item) {
@@ -108,31 +117,24 @@ const catalog = cases.filter(item => item.detail?.layout === "stages");
 function homePage() {
   const featured = catalog.filter(item => item.featured)
     .sort((a, b) => (a.homePosition || 0) - (b.homePosition || 0)).slice(0, 3);
-  const makeExperienceCard = (entry, extraClass = "") => `<article class="experience-card ${entry.kind === "course" ? "experience-card--course" : ""} ${extraClass}">
-      <div class="experience-card__meta"><span>${escapeHtml(entry.company)}</span><span>${escapeHtml(entry.period)}</span></div>
-      <h4>${escapeHtml(entry.title)}</h4>
+  const entries = [...experience].reverse().flatMap(({ year, entries }) => entries.map(entry => ({ ...entry, year })));
+  const makeExperienceCard = entry => `<article class="experience-card${entry.kind === "course" ? " experience-card--course" : ""}">
+      <div class="experience-card__meta"><span>${escapeHtml(entry.company)}</span><span>${escapeHtml(entry.year)} · ${escapeHtml(entry.period)}</span></div>
+      <h3>${escapeHtml(entry.title)}</h3>
       <p>${escapeHtml(entry.text)}</p>
     </article>`;
-  const years = experience.map(({ year, entries }) => ({ year, entries: entries.filter((entry) => entry.company !== "Loginom" && entry.company !== "Tilda Education") }));
-  const yearRows = (rows, extraClass = "") => rows.map(({ year, entries }) => `<div class="timeline-year ${extraClass} timeline-year--${year}">
-    <h3>${escapeHtml(year)}</h3><div class="experience-grid">${entries.map((entry) => makeExperienceCard(entry)).join("")}</div>
-  </div>`).join("");
-  const earlyYears = years.filter(({ year }) => Number(year) <= 2023).reverse();
-  const lateYears = years.filter(({ year }) => Number(year) >= 2024).reverse();
-  const tilda = experience.flatMap(({ entries }) => entries).find((entry) => entry.company === "Tilda Education");
-  const loginom = experience.flatMap(({ entries }) => entries).find((entry) => entry.company === "Loginom");
-  const marqueeItems = programs.map((program) => `<span class="marquee-item">${escapeHtml(program)}<i aria-hidden="true"></i></span>`).join("");
   return `<main class="page-content home-content">
     <section class="hero-panel panel">
-      ${header()}
-      <div class="hero-copy">
-        <img class="hero-avatar" src="/images/portrait.jpeg?v=20261020-hq" alt="Илья Поликарпов" width="160" height="160" />
-        <div class="hero-copy__text">
-          <h1>UX/UI дизайнер B2B и B2C интерфейсов с опытом в сфере образования, медиа, аналитики и спорта</h1>
-          <p>Есть 3 года опыта работы над веб-приложением, где отвечал за весь дизайн-процесс в продуктовой команде с разработчиками, аналитиками, маркетингом и продажами. В течение 7 лет занимаюсь фриланс-проектами, где в основном беру заказы по UX/UI и маркетинговому дизайну в сфере образования. А также много реализованных проектов в сфере ИИ.</p>
-        </div>
+      <div class="hero-portrait">
+        <img src="/images/portrait-redesign.png" alt="Илья Поликарпов" fetchpriority="high">
+        <div class="hero-portrait__reveal" aria-hidden="true"><img src="/images/portrait.jpeg" alt=""></div>
       </div>
+      ${header()}
+      <div class="hero-copy"><div class="hero-copy__text">
+        <h1>Senior UX/UI дизайнер B2B и B2C интерфейсов</h1>
+      </div></div>
     </section>
+    <div class="home-intro"><p>Есть 3 года опыта работы над веб-приложением, где отвечал за весь дизайн-процесс в продуктовой команде с разработчиками, аналитиками, маркетингом и продажами. В течение 7 лет занимаюсь фриланс-проектами, где в основном беру заказы по UX/UI и маркетинговому дизайну в сфере образования. А также много реализованных проектов в сфере ИИ.</p></div>
 
     <section class="content-section featured-section" aria-labelledby="featured-title">
       <h2 class="section-title" id="featured-title">Кейсы</h2>
@@ -140,21 +142,14 @@ function homePage() {
       <a class="button button-primary all-cases" href="/cases/">Смотреть все кейсы</a>
     </section>
 
-    <section class="content-section experience-section" aria-labelledby="experience-title">
-      <h2 class="section-title" id="experience-title">5 лет в дизайне</h2>
-      <div class="timeline">
-        <div class="timeline-late">${yearRows(lateYears, "timeline-year--late")}${makeExperienceCard(tilda, "experience-card--tilda")}${makeExperienceCard(loginom, "experience-card--loginom")}</div>
-        <div class="timeline-early">${yearRows(earlyYears)}</div>
-      </div>
-    </section>
+    ${folioSection("work", "Опыт работы", entries.filter(entry => entry.kind === "work").map(makeExperienceCard))}
+    ${folioSection("education", "Образование", entries.filter(entry => entry.kind === "course").map(makeExperienceCard))}
+    ${folioSection("programs", "Программы", programs.map(name => `<span class="program-slide">${escapeHtml(name)}</span>`))}
 
     <section class="about-section" aria-label="Немного обо мне">
       <div class="about-copy">
         <p>Мне нравится делать проекты с нуля, разбирать задачи на части и делать результат, который вдохновляет. Так я создал пет-проект по обучению редакторов, который сейчас превратился в целое комьюнити: сайт, телеграм-канал (более 1,5 тыс. подписчиков), курсы и подкасты.</p>
         <img src="/images/about.jpeg" alt="Илья за работой над проектом" loading="lazy" />
-      </div>
-      <div class="program-marquee" aria-label="Инструменты и программы">
-        <div class="marquee-track"><div class="marquee-group">${marqueeItems}</div><div class="marquee-group" aria-hidden="true">${marqueeItems}</div></div>
       </div>
     </section>
     ${footer()}
@@ -192,6 +187,7 @@ function contactsPage() {
       </div>
       <div class="contact-grid">${contactCards.map(contactLinkMarkup).join("")}</div>
     </section>
+    ${footer()}
   </main>`;
 }
 
@@ -201,6 +197,43 @@ root.innerHTML = page === "cases" ? casesPage() : page === "contacts" ? contacts
 if (page === "case-detail" && detailCase?.detail) {
   document.title = `${detailCase.detail.title} — Илья Поликарпов`;
   document.querySelector('meta[name="description"]')?.setAttribute("content", Array.isArray(detailCase.detail.description) ? detailCase.detail.description.map(run => run.text).join("") : detailCase.detail.description);
+}
+
+const cover = root.querySelector(".hero-portrait");
+if (cover) {
+  const hero = cover.closest(".hero-panel");
+  hero.addEventListener("pointermove", event => {
+    if (event.pointerType === "touch") return;
+    const rect = cover.getBoundingClientRect();
+    cover.style.setProperty("--portrait-x", `${event.clientX - rect.left}px`);
+    cover.style.setProperty("--portrait-y", `${event.clientY - rect.top}px`);
+  });
+}
+
+for (const section of root.querySelectorAll(".folio-section")) {
+  const track = section.querySelector(".folio-track");
+  const [previous, next] = section.querySelectorAll("[data-folio-step]");
+  const update = () => {
+    previous.disabled = track.scrollLeft < 2;
+    next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+  };
+  const pageTrack = direction => {
+    const card = track.firstElementChild;
+    const step = card.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap);
+    const visible = Math.max(1, Math.round(track.clientWidth / step));
+    const target = Math.round(track.scrollLeft / step) + direction * visible;
+    track.scrollTo({ left: target * step, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  };
+  previous.addEventListener("click", () => pageTrack(-1));
+  next.addEventListener("click", () => pageTrack(1));
+  track.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    pageTrack(event.key === "ArrowLeft" ? -1 : 1);
+  });
+  track.addEventListener("scroll", update, { passive: true });
+  new ResizeObserver(update).observe(track);
+  update();
 }
 
 enableImageViewer(root);
