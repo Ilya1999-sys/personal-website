@@ -35,22 +35,30 @@ function taskSection(task, index, multipleTasks) {
   </section>`;
 }
 
-function stagesPage(detail, header, footer) {
+function stagesPage(detail, header, footer, { cover, related }) {
   const task = detail.tasks[0];
   const result = (heading, text, stage = false) => `<section class="case-detail__result${stage ? " stage-result" : ""}"><h3>${heading}</h3><p class="stage-copy">${linkedText(text)}</p></section>`;
   const cta = detail.cta;
   const variant = cta?.href === "https://loginom.ru/" ? "button-secondary" : "button-primary";
   return `<main class="page-content case-detail-content staged-case">
-    <section class="case-detail__cover panel">${header()}<div class="case-detail__intro"><h1>${escape(detail.title)}</h1><p class="stage-copy">${linkedText(detail.description)}</p></div>
-      ${safeUrl(cta?.href) ? `<a class="button ${variant}" href="${escape(safeUrl(cta.href))}" target="_blank" rel="noopener noreferrer">${escape(cta.label)}</a>` : ""}</section>
-    <div class="case-detail__task"><div class="case-detail__text-grid">${[["Проблема",task.problem],["Задача",task.task],["Решение",task.process]].map(([label,body]) => `<article class="case-detail__text-card"><h3>${label}</h3><p class="stage-copy">${linkedText(body)}</p></article>`).join("")}</div>
+    <section class="design-cover detail-cover">${header()}<div class="design-cover__body">
+      <div class="detail-cover__headline">
+        ${cover ? `<img class="detail-cover__image" src="${escape(imageSource(cover))}" alt="">` : ""}
+        <img class="detail-cover__shape" src="/images/portfolio-v2/case-shape-0.svg" alt="">
+        <h1>${escape(detail.title)}</h1>
+      </div>
+      <p class="stage-copy">${linkedText(detail.description)}</p>
+      ${safeUrl(cta?.href) ? `<a class="button ${variant}" href="${escape(safeUrl(cta.href))}" target="_blank" rel="noopener noreferrer">${escape(cta.label)}</a>` : ""}</div></section>
+    <div class="case-detail__task"><div class="case-detail__text-grid">${[["Проблема",task.problem],["Задача",task.task],["Процесс работы",task.process]].map(([label,body]) => `<article class="case-detail__text-card"><h3>${label}</h3><p class="stage-copy">${linkedText(body)}</p></article>`).join("")}</div>
     ${task.sections.map(section => `<div class="case-stage">${mediaSection(section)}${result("Результат", section.result, true)}</div>`).join("")}
-    ${result("Общий итог", task.result)}</div>${footer()}</main>`;
+    ${result("Общий итог", task.result)}</div>
+    ${related ? `<section class="design-section" aria-labelledby="related-title"><h2 class="section-title" id="related-title">Другие проекты</h2><div class="case-grid">${related}</div></section>` : ""}
+    ${footer()}</main>`;
 }
 
-export function caseDetailPage(item, header, footer) {
+export function caseDetailPage(item, header, footer, presentation = {}) {
   const detail = caseDetailFor(item);
-  if (detail?.layout === "stages") return stagesPage(detail, header, footer);
+  if (detail?.layout === "stages") return stagesPage(detail, header, footer, presentation);
   if (!detail) return `<main class="page-content case-detail-content"><section class="case-detail__cover panel">${header()}<div class="case-detail__intro"><h1>Кейс не найден</h1><p>Проверьте адрес страницы.</p></div></section>${footer()}</main>`;
   const tasks = Array.isArray(detail.tasks) && detail.tasks.length ? detail.tasks : [];
   return `<main class="page-content case-detail-content${detail.multipleTasks ? " case-detail-content--loginom" : " case-detail-content--event"}">
