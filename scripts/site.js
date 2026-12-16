@@ -300,7 +300,10 @@ function homePage() {
           ${picture("portrait", "Илья Поликарпов")}
           <div class="portrait-topics">${["Образование", "Аналитика", "Медиа", "Спорт"].map(topic => `<span>${topic}</span>`).join("")}</div>
         </div>
-        <h1>Senior UX/UI дизайнер B2B и B2C интерфейсов</h1>
+        <div class="home-title">
+          <img class="home-title__portrait" src="${designPath + art.portrait.at(-1)}" width="120" height="110" alt="" aria-hidden="true">
+          <h1>Senior UX/UI дизайнер B2B и B2C интерфейсов</h1>
+        </div>
         <p>Есть 3 года опыта работы над веб-приложением, где отвечал за весь дизайн-процесс в продуктовой команде с разработчиками, аналитиками, маркетингом и продажами. В течение 7 лет занимаюсь фриланс-проектами, где в основном беру заказы по UX/UI и маркетинговому дизайну в сфере образования. А также много реализованных проектов в сфере ИИ.</p>
       </div>
     </section>
@@ -370,6 +373,28 @@ root.innerHTML = page === "cases" ? casesPage() : page === "contacts" ? contacts
 if (page === "case-detail" && detailCase?.detail) {
   document.title = `${detailCase.detail.title} — Илья Поликарпов`;
   document.querySelector('meta[name="description"]')?.setAttribute("content", Array.isArray(detailCase.detail.description) ? detailCase.detail.description.map(run => run.text).join("") : detailCase.detail.description);
+}
+
+const homeTitle = root.querySelector(".home-title");
+if (homeTitle) {
+  const desktopHover = matchMedia("(min-width: 1140px) and (hover: hover) and (pointer: fine)");
+  const regions = [
+    [[10, 25], [22, 40], [34, 30], [46, 37]],
+    [[16, 75], [29, 86], [43, 78]],
+  ];
+  homeTitle.addEventListener("pointermove", event => {
+    if (event.pointerType !== "mouse" || !desktopHover.matches) return;
+    const rect = homeTitle.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width * 100;
+    const y = (event.clientY - rect.top) / rect.height * 100;
+    const point = regions[y < 50 ? 0 : 1].find(([left]) => Math.abs(x - left) < 6);
+    homeTitle.toggleAttribute("data-peek", Boolean(point));
+    if (point) {
+      homeTitle.style.setProperty("--peek-x", `${point[0]}%`);
+      homeTitle.style.setProperty("--peek-y", `${point[1]}%`);
+    }
+  });
+  homeTitle.addEventListener("pointerleave", () => homeTitle.removeAttribute("data-peek"));
 }
 
 enableImageViewer(root);
