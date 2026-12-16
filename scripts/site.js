@@ -294,9 +294,9 @@ function homePage() {
   return `<main class="page-content home-content">
     <section class="design-cover home-cover">
       ${header()}
-      ${picture("wave", "", "design-wave")}
       <div class="design-cover__body">
         <div class="portrait-composition">
+          ${picture("wave", "", "design-wave")}
           ${picture("portrait", "Илья Поликарпов")}
           <div class="portrait-topics">${["Образование", "Аналитика", "Медиа", "Спорт"].map(topic => `<span>${topic}</span>`).join("")}</div>
         </div>
