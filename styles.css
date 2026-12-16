@@ -1125,11 +1125,17 @@ body[data-page] .all-cases { width: 100%; }
 .experience-list li span:first-child { font: 400 var(--type-h3-size)/var(--type-h3-line) var(--font-heading); }
 .experience-list li span:last-child { text-align: right; }
 .experience-list .experience-list__course { border-color: var(--paper); background: transparent; }
-.philosophy { justify-items: center; isolation: isolate; gap: 0; }
-.philosophy__portrait { width: min(100%, var(--about-size)); }
+.philosophy {
+  width: auto;
+  margin-inline: calc(-1 * var(--page-gutter));
+  justify-items: center;
+  isolation: isolate;
+  gap: 0;
+}
+.philosophy__portrait { width: min(100% - 2 * var(--page-gutter), var(--about-size)); }
 .philosophy > p {
   max-width: 900px;
-  width: min(100%, 900px);
+  width: min(100% - 2 * var(--page-gutter), 900px);
   background: var(--ink);
   padding: var(--space-m);
   border-radius: var(--radius-m);
@@ -1142,17 +1148,21 @@ body[data-page] .all-cases { width: 100%; }
 .philosophy__ticker {
   position: relative;
   isolation: isolate;
-  width: min(100vw, 100% + var(--page-gutter) * 2);
+  width: 100%;
   margin-top: var(--space-xl);
   min-height: clamp(100px, 14vw, 260px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
 }
 .philosophy__ticker .design-wave {
   inset-block: 0;
   width: max(120%, var(--about-wave-width));
 }
-.philosophy .program-marquee { width: 100%; }
+.philosophy .program-marquee { width: 100%; container-type: inline-size; }
+@media (prefers-reduced-motion: no-preference) {
+  .philosophy .marquee-group { min-width: 100cqw; justify-content: space-around; }
+}
 .philosophy .marquee-item i { width: 5px; height: 5px; background: var(--paper); }
 .portfolio-footer__links { display: flex; justify-content: center; align-items: center; gap: var(--space-xl); }
 .footer-shape { position: relative; flex: 0 1 400px; min-width: 0; text-decoration: none; color: var(--paper); container-type: inline-size; transition: transform 180ms ease; }
@@ -1228,7 +1238,7 @@ body[data-page] .all-cases { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .case-card picture img, .footer-shape, .home-title__portrait { transition: none; }
-  .program-marquee .marquee-track { animation: none; flex-wrap: wrap; }
+  .program-marquee .marquee-track { width: 100%; animation: none; flex-wrap: wrap; }
   .program-marquee .marquee-group[aria-hidden] { display: none; }
-  .program-marquee .marquee-group { width: auto; flex-wrap: wrap; justify-content: center; }
+  .program-marquee .marquee-group { width: 100%; flex-wrap: wrap; justify-content: center; }
 }
