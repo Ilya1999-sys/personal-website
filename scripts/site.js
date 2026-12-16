@@ -288,6 +288,9 @@ const timeline = [
   ["Курс «UX/UI дизайнер»", "UPROCK", "2020", true],
 ];
 
+const titlePortraitColumns = 8;
+const titlePortraitRows = 2;
+
 function homePage() {
   const featured = catalog.filter(item => projectOrder.slice(0, 4).includes(item.detail.slug));
   const tools = programs.map(name => `<span class="marquee-item">${escapeHtml(name)}<i aria-hidden="true"></i></span>`).join("");
@@ -301,7 +304,10 @@ function homePage() {
           <div class="portrait-topics">${["Образование", "Аналитика", "Медиа", "Спорт"].map(topic => `<span>${topic}</span>`).join("")}</div>
         </div>
         <div class="home-title">
-          <img class="home-title__portrait" src="${designPath + art.portrait.at(-1)}" width="120" height="110" alt="" aria-hidden="true">
+          <div class="home-title__portraits" aria-hidden="true">
+            ${Array.from({ length: titlePortraitColumns * titlePortraitRows }, () =>
+              `<img class="home-title__portrait" src="${designPath + art.portrait.at(-1)}" width="120" height="110" alt="">`).join("")}
+          </div>
           <h1>Senior UX/UI дизайнер B2B и B2C интерфейсов</h1>
         </div>
         <p>Есть 3 года опыта работы над веб-приложением, где отвечал за весь дизайн-процесс в продуктовой команде с разработчиками, аналитиками, маркетингом и продажами. В течение 7 лет занимаюсь фриланс-проектами, где в основном беру заказы по UX/UI и маркетинговому дизайну в сфере образования. А также много реализованных проектов в сфере ИИ.</p>
@@ -317,10 +323,12 @@ function homePage() {
       <ul class="experience-list">${timeline.map(([title, place, year, course]) => `<li class="${course ? "experience-list__course" : ""}"><span>${title}</span><span>${place}</span><span>${year}</span></li>`).join("")}</ul>
     </section>
     <section class="design-section philosophy" aria-label="Немного обо мне">
-      ${picture("aboutwave", "", "design-wave")}
       ${picture("about", "Илья Поликарпов", "philosophy__portrait")}
       <p>Мне нравится делать проекты с нуля, разбирать задачи на части и делать результат, который вдохновляет. Так я создал пет-проект по обучению редакторов, который сейчас превратился в целое комьюнити: сайт, телеграм-канал (более 1,5 тыс. подписчиков), курсы и подкасты.</p>
-      <div class="program-marquee" aria-label="Инструменты и программы"><div class="marquee-track"><div class="marquee-group">${tools}</div><div class="marquee-group" aria-hidden="true">${tools}</div></div></div>
+      <div class="philosophy__ticker">
+        ${picture("aboutwave", "", "design-wave")}
+        <div class="program-marquee" aria-label="Инструменты и программы"><div class="marquee-track"><div class="marquee-group">${tools}</div><div class="marquee-group" aria-hidden="true">${tools}</div></div></div>
+      </div>
     </section>
     ${footer()}
   </main>`;
@@ -378,23 +386,25 @@ if (page === "case-detail" && detailCase?.detail) {
 const homeTitle = root.querySelector(".home-title");
 if (homeTitle) {
   const desktopHover = matchMedia("(min-width: 1140px) and (hover: hover) and (pointer: fine)");
-  const regions = [
-    [[10, 25], [22, 40], [34, 30], [46, 37]],
-    [[16, 75], [29, 86], [43, 78]],
-  ];
+  const portraits = homeTitle.querySelectorAll(".home-title__portrait");
+  let visiblePortrait;
   homeTitle.addEventListener("pointermove", event => {
     if (event.pointerType !== "mouse" || !desktopHover.matches) return;
     const rect = homeTitle.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width * 100;
-    const y = (event.clientY - rect.top) / rect.height * 100;
-    const point = regions[y < 50 ? 0 : 1].find(([left]) => Math.abs(x - left) < 6);
-    homeTitle.toggleAttribute("data-peek", Boolean(point));
-    if (point) {
-      homeTitle.style.setProperty("--peek-x", `${point[0]}%`);
-      homeTitle.style.setProperty("--peek-y", `${point[1]}%`);
-    }
+    const column = Math.min(titlePortraitColumns - 1, Math.floor((event.clientX - rect.left) / rect.width * titlePortraitColumns));
+    const row = Math.min(titlePortraitRows - 1, Math.floor((event.clientY - rect.top) / rect.height * titlePortraitRows));
+    const next = portraits[row * titlePortraitColumns + column];
+    if (next === visiblePortrait) return;
+    visiblePortrait?.classList.remove("is-visible");
+    visiblePortrait = next;
+    visiblePortrait?.classList.add("is-visible");
   });
-  homeTitle.addEventListener("pointerleave", () => homeTitle.removeAttribute("data-peek"));
+  const hidePortrait = () => {
+    visiblePortrait?.classList.remove("is-visible");
+    visiblePortrait = undefined;
+  };
+  homeTitle.addEventListener("pointerleave", hidePortrait);
+  desktopHover.addEventListener("change", hidePortrait);
 }
 
 enableImageViewer(root);
