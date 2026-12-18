@@ -37,15 +37,17 @@ function taskSection(task, index, multipleTasks) {
 
 function stagesPage(detail, header, footer, { cover, related }) {
   const task = detail.tasks[0];
+  const titleLines = detail.slug === "figma-channel" && detail.title.match(/^(Телеграм-канал)\s+(«Фигма для редакторов»:)\s+(с нуля до 1,5к подписчиков)$/u);
+  const title = titleLines ? titleLines.slice(1).map(escape).map(line => `<span>${line}</span>`).join(" ") : escape(detail.title);
   const result = (heading, text, stage = false) => `<section class="case-detail__result${stage ? " stage-result" : ""}"><h3>${heading}</h3><p class="stage-copy">${linkedText(text)}</p></section>`;
   const cta = detail.cta;
   const variant = cta?.href === "https://loginom.ru/" ? "button-secondary" : "button-primary";
   return `<main class="page-content case-detail-content staged-case">
     <section class="design-cover detail-cover">${header()}<div class="design-cover__body">
-      <div class="detail-cover__headline">
+      <div class="detail-cover__headline${titleLines ? " detail-cover__headline--three-lines" : ""}">
         ${cover ? `<img class="detail-cover__image" src="${escape(imageSource(cover))}" alt="">` : ""}
         <img class="detail-cover__shape" src="/images/portfolio-v2/case-shape-0.svg" alt="">
-        <h1>${escape(detail.title)}</h1>
+        <h1>${title}</h1>
       </div>
       <p class="stage-copy">${linkedText(detail.description)}</p>
       ${safeUrl(cta?.href) ? `<a class="button ${variant}" href="${escape(safeUrl(cta.href))}" target="_blank" rel="noopener noreferrer">${escape(cta.label)}</a>` : ""}</div></section>

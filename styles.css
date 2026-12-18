@@ -1186,6 +1186,14 @@ body[data-page] .all-cases { width: 100%; }
 }
 .detail-cover .design-cover__body { isolation: isolate; }
 .detail-cover__headline { position: relative; width: 100%; }
+@media (width >= 1140px) {
+  .detail-cover__headline--three-lines { container-type: inline-size; }
+  .detail-cover__headline--three-lines h1 {
+    font-size: min(var(--type-h1-size), 7.6cqi);
+    line-height: min(var(--type-h1-line), 7cqi);
+  }
+  .detail-cover__headline--three-lines h1 > span { display: block; white-space: nowrap; }
+}
 .detail-cover__image, .detail-cover__shape { position: absolute; z-index: -1; pointer-events: none; }
 .detail-cover__image {
   width: var(--case-mark-size);
