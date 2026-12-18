@@ -1,5 +1,5 @@
 export const links = {
-  resume: "https://hirehi.ru/resume/94eIadaUqG",
+  resume: "https://ryazan.hh.ru/resume/4c107b83ff1179771c0039ed1f307038523236",
   telegram: "https://t.me/ilya_uxui_design",
   telegramChannel: "https://t.me/justilyapolikarpov",
   projectChannel: "https://t.me/proeditor_figma",

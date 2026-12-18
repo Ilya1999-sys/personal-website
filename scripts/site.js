@@ -1,4 +1,4 @@
-import { categories as staticCategories, links, programs } from "./data.js?v=20261202-stages";
+import { categories as staticCategories, links, programs } from "./data.js?v=20261218-hh";
 import { caseDetailPage, enableImageViewer } from "./case-pages.js?v=20261218-editor-title-2";
 import { caseHrefFor } from "./case-detail-data.js";
 
@@ -64,7 +64,7 @@ function header() {
       </nav>
     </div>
     <div class="nav-actions">
-      <a class="button button-secondary" href="${links.resume}" target="_blank" rel="noopener noreferrer">Смотреть резюме</a>
+      <a class="button button-secondary" href="${links.resume}" target="_blank" rel="noopener noreferrer">Смотреть резюме на hh</a>
       <a class="button button-primary" href="${links.telegram}" target="_blank" rel="noopener noreferrer">Написать в Telegram</a>
     </div>
   </header>`;
