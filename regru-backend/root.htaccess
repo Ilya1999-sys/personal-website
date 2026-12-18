@@ -16,6 +16,9 @@ RewriteRule ^api(?:/.*)?$ api/index.php [QSA,L,NC]
 # One HTML shell serves case pages created in the admin panel.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^editor/cases/[a-z0-9-]+/?$ editor/cases/detail/index.html [L,NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^cases/[a-z0-9-]+/?$ cases/detail/index.html [L,NC]
 
 <FilesMatch "^(?:\.htaccess|\.gitignore|\.ftp-deploy-sync-state\.json)$">

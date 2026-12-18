@@ -1242,3 +1242,32 @@ body[data-page] .all-cases { width: 100%; }
   .program-marquee .marquee-group[aria-hidden] { display: none; }
   .program-marquee .marquee-group { width: 100%; flex-wrap: wrap; justify-content: center; }
 }
+
+/* Editorial portfolio shares the main site's spacing and gallery rules. */
+body[data-portfolio="editor"] .editor-footer__card {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-xl);
+  padding: var(--space-l);
+  border-radius: var(--radius-l);
+  color: var(--paper);
+  background: var(--ink);
+  text-decoration: none;
+  transition: background-color 180ms ease;
+}
+body[data-portfolio="editor"] .editor-footer__card:hover { background: #35384b; }
+.editor-footer__card img { width: 40px; height: 40px; object-fit: contain; }
+.editor-footer__card span { font-size: var(--type-t2-size); overflow-wrap: anywhere; }
+body[data-portfolio="editor"] .portfolio-footer__links { gap: var(--space-s); align-items: stretch; }
+body[data-portfolio="editor"] .philosophy__ticker { min-height: auto; }
+body[data-portfolio="editor"] article.case-card { cursor: default; }
+@media (width < 900px) {
+  body[data-portfolio="editor"] .editor-footer__card { flex: auto; }
+}
+body[data-portfolio="editor"] .detail-cover__image {
+  mask-image: url("/images/editor/detail-mask.png");
+}

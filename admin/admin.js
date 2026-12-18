@@ -1,4 +1,10 @@
-import { createStageEditor } from "./stage-editor.js?v=20261214-image-order";
+import { createStageEditor } from "./stage-editor.js?v=20261218-editor";
+
+const editorPortfolio = new URLSearchParams(location.search).get("portfolio") === "editor";
+const casePath = editorPortfolio ? "/editor/cases/" : "/cases/";
+document.querySelector(`.admin-portfolios [data-portfolio="${editorPortfolio ? "editor" : "design"}"]`).setAttribute("aria-current", "page");
+document.querySelector(".admin-back").href = casePath;
+if (editorPortfolio) document.querySelector("#case-external-link span").textContent = "Ссылка на проект (оставьте пустой для карточки без страницы)";
 
 const form = document.querySelector("#case-form");
 const list = document.querySelector("#admin-case-list");
@@ -34,7 +40,8 @@ const message = (text, isError = false) => {
 };
 
 async function api(url, options = {}) {
-  const response = await fetch(url, { cache: "no-store", ...options, headers: { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...options.headers } });
+  const scopedUrl = editorPortfolio ? url + "?portfolio=editor" : url;
+  const response = await fetch(scopedUrl, { cache: "no-store", ...options, headers: { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...options.headers } });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401 && url.startsWith("/api/admin/")) showLogin("Сессия завершена. Войдите снова.");
@@ -44,7 +51,7 @@ async function api(url, options = {}) {
   return data;
 }
 
-const detailEditor = createStageEditor({ api, message });
+const detailEditor = createStageEditor({ api, message, casePath });
 
 function showLogin(text = "") {
   cases = [];
@@ -376,14 +383,14 @@ document.querySelector("#save-categories").addEventListener("click", async (even
 });
 
 function renderHomeSlots() {
-  const available = cases.filter(item => item.detail?.layout === "stages");
+  const available = editorPortfolio ? cases : cases.filter(item => item.detail?.layout === "stages");
   const options = available.map(item => new Option(item.title, item.id));
-  const labels = ["Первый кейс", "Второй кейс", "Третий кейс"];
+  const labels = editorPortfolio ? ["Первый кейс", "Второй кейс"] : ["Первый кейс", "Второй кейс", "Третий кейс"];
   homeSlots.replaceChildren(...labels.map((text, index) => {
     const label = document.createElement("label");
     label.className = "admin-field";
     const select = document.createElement("select");
-    select.required = true;
+    select.required = !editorPortfolio;
     select.append(new Option("Выбрать кейс", ""), ...options.map(option => option.cloneNode(true)));
     select.value = available.find(item => item.homePosition === index + 1)?.id || "";
     label.append(text, select);
@@ -394,11 +401,11 @@ function renderHomeSlots() {
 
 homeForm.addEventListener("submit", async event => {
   event.preventDefault();
-  const ids = [...homeSlots.querySelectorAll("select")].map(select => select.value);
+  const ids = [...homeSlots.querySelectorAll("select")].map(select => select.value).filter(Boolean);
   const button = homeForm.querySelector("button");
   button.disabled = true;
   try {
-    if (new Set(ids).size !== 3) throw new Error("Выберите три разных кейса.");
+    if (new Set(ids).size !== ids.length || (!editorPortfolio && ids.length !== 3)) throw new Error("Выберите разные кейсы.");
     await api("/api/admin/home-cases", { method: "PUT", body: JSON.stringify({ ids }) });
     for (const item of cases) {
       item.homePosition = ids.indexOf(item.id) + 1;
@@ -465,10 +472,10 @@ form.addEventListener("submit", async (event) => {
       categories: [...form.querySelectorAll('[name="categories"]:checked')].map((input) => input.value),
       tags: [...form.querySelectorAll('[name="tag"]')].map((input) => input.value.trim()).filter(Boolean),
     };
-    if (!payload.detail && !payload.href) throw new Error("Укажите ссылку на проект или создайте страницу кейса");
+    if (!editorPortfolio && !payload.detail && !payload.href) throw new Error("Укажите ссылку на проект или создайте страницу кейса");
     if (selectedId) payload.id = selectedId;
     const saved = await api("/api/admin/cases", { method: selectedId ? "PUT" : "POST", body: JSON.stringify(payload) });
-    const updated = { ...payload, ...saved, id: saved.id || selectedId, href: payload.detail ? `/cases/${payload.detail.slug}/` : payload.href };
+    const updated = { ...payload, ...saved, id: saved.id || selectedId, href: payload.detail ? `${casePath}${payload.detail.slug}/` : payload.href };
     if (selectedId) cases = cases.map((item) => item.id === selectedId ? updated : item);
     else cases.push(updated);
     selectedId = updated.id;

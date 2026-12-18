@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const siteDir = path.resolve(scriptDir, "..");
 const outputDir = path.resolve(process.argv[2] || path.join(siteDir, "regru-dist"));
-const include = ["index.html", "contacts", "cases", "styles.css", "images", "fonts", "admin", "favicon.svg", "favicon-32.png", "apple-touch-icon.png"];
+const include = ["index.html", "contacts", "cases", "editor", "styles.css", "images", "fonts", "admin", "favicon.svg", "favicon-32.png", "apple-touch-icon.png"];
 
 await rm(outputDir, { recursive: true, force: true });
 await mkdir(outputDir, { recursive: true });
@@ -20,7 +20,7 @@ await cp(path.join(siteDir, "regru-backend", "root.htaccess"), path.join(outputD
 await cp(path.join(siteDir, "regru-backend", "config.example.php"), path.join(outputDir, "api", "config.example.php"));
 
 await mkdir(path.join(outputDir, "content"), { recursive: true });
-for (const name of ["case-preview.json", "catalog-categories.json", "ozon-restored.json"]) {
+for (const name of ["case-preview.json", "catalog-categories.json", "ozon-restored.json", "editor-catalog.json"]) {
   await cp(path.join(siteDir, "content", name), path.join(outputDir, "content", name));
 }
 console.log(`REG.RU web root prepared at ${outputDir}`);

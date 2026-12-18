@@ -26,7 +26,7 @@ function readText(editor) {
 }
 const hasText = value => Boolean((Array.isArray(value) ? value.map(run => run.text).join("") : value || "").trim());
 
-export function createStageEditor({ api, message }) {
+export function createStageEditor({ api, message, casePath = "/cases/" }) {
   const mode = document.querySelector("#case-destination");
   const fields = document.querySelector("#case-detail-fields");
   const external = document.querySelector("#case-external-link");
@@ -39,11 +39,11 @@ export function createStageEditor({ api, message }) {
     fields.hidden = mode.value !== "page";
     external.hidden = !fields.hidden;
     preview.hidden = !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(detail.slug);
-    preview.href = "/cases/" + encodeURIComponent(detail.slug) + "/";
+    preview.href = casePath + encodeURIComponent(detail.slug) + "/";
   }
   function render() {
     const task = detail.tasks[0];
-    content.innerHTML = field("Адрес страницы после /cases/", "slug", detail.slug) +
+    content.innerHTML = field("Адрес страницы после " + casePath, "slug", detail.slug) +
       field("Заголовок страницы", "title", detail.title) + rich("Описание под заголовком", "description", detail.description) +
       field("Текст кнопки", "label", detail.cta.label) + field("Ссылка кнопки", "href", detail.cta.href) +
       rich("Проблема", "problem", task.problem) + rich("Задача", "task", task.task) + rich("Решение", "process", task.process) +

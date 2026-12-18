@@ -10,8 +10,8 @@
     <link rel="icon" href="/favicon-32.png?v=20261022-rounded" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261022-rounded" sizes="180x180" />
     <link rel="stylesheet" href="/styles.css?v=20261202-stages" />
-    <link rel="stylesheet" href="/admin/admin.css?v=20261202-stages" />
-    <script type="module" src="/admin/admin.js?v=20261214-image-order"></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=20261218-editor" />
+    <script type="module" src="/admin/admin.js?v=20261218-editor"></script>
   </head>
   <body class="admin-page">
     <main class="admin-shell">
@@ -26,6 +26,10 @@
         <form id="login-form"><label class="admin-field"><span>Пароль</span><input name="password" type="password" autocomplete="current-password" required /></label><button class="button button-primary" id="login-submit" type="submit">Войти</button><p id="login-message" class="form-message" role="status" aria-live="polite"></p></form>
       </section>
       <div id="admin-layout" hidden>
+        <nav class="admin-portfolios" aria-label="Портфолио">
+          <a href="/admin/" data-portfolio="design">Дизайнерские кейсы</a>
+          <a href="/admin/?portfolio=editor" data-portfolio="editor">Редакторские кейсы</a>
+        </nav>
         <nav class="admin-tabs" role="tablist" aria-label="Разделы админки">
           <button id="admin-tab-cases" type="button" role="tab" aria-controls="cases-management" data-admin-view="cases" aria-selected="true">Кейсы</button>
           <button id="admin-tab-categories" type="button" role="tab" aria-controls="categories-management" data-admin-view="categories" aria-selected="false" tabindex="-1">Категории</button>

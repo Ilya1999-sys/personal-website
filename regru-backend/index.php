@@ -440,9 +440,35 @@ function validDetail(mixed $detail): ?array
     return [...$extra, 'slug' => $slug, 'title' => $title, 'description' => $description, 'multipleTasks' => $multipleTasks, 'tasks' => $cleanTasks];
 }
 
-function rowsToCases(PDO $db): array
+// Keep the editorial catalogue independent of the existing designer tables.
+function editorDatabase(PDO $db): PDO
 {
-    $rows = $db->query('SELECT id,title,description,categories,tags,image,href,detail_json,featured FROM stage_cases ORDER BY position ASC,created_at ASC')->fetchAll();
+    if ($db->query("SELECT id FROM portfolio_migrations WHERE id='editor-catalog-v1'")->fetch()) return $db;
+    $db->exec('CREATE TABLE IF NOT EXISTS editor_cases LIKE stage_cases');
+    $db->exec('CREATE TABLE IF NOT EXISTS editor_case_categories LIKE stage_case_categories');
+    $data = json_decode(file_get_contents(dirname(__DIR__) . '/content/editor-catalog.json'), true, 512, JSON_THROW_ON_ERROR);
+    $db->beginTransaction();
+    try {
+        if ($db->exec("INSERT IGNORE INTO portfolio_migrations (id) VALUES ('editor-catalog-v1')")) {
+            $category = $db->prepare('INSERT INTO editor_case_categories (id,label,position) VALUES (?,?,?)');
+            foreach ($data['categories'] as $row) $category->execute([$row['id'],$row['label'],$row['position']]);
+            $insert = $db->prepare('INSERT INTO editor_cases (id,position,title,description,categories,tags,image,href,detail_json,featured) VALUES (?,?,?,?,?,?,?,?,?,?)');
+            foreach ($data['cases'] as $position => $row) {
+                $detail = $row['detail'] === null ? null : json_encode($row['detail'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                $insert->execute([$row['id'],$position,$row['title'],$row['description'],json_encode($row['categories']),json_encode($row['tags']),$row['image'],$row['href'],$detail,$row['homePosition']]);
+            }
+        }
+        $db->commit();
+    } catch (Throwable $error) {
+        $db->rollBack();
+        throw $error;
+    }
+    return $db;
+}
+
+function rowsToCases(PDO $db, string $table = "stage_cases"): array
+{
+    $rows = $db->query("SELECT id,title,description,categories,tags,image,href,detail_json,featured FROM {$table} ORDER BY position ASC,created_at ASC")->fetchAll();
     foreach ($rows as &$row) {
         $row['categories'] = json_decode((string) $row['categories'], true) ?: [];
         $row['tags'] = json_decode((string) $row['tags'], true) ?: [];
@@ -453,6 +479,10 @@ function rowsToCases(PDO $db): array
     }
     return $rows;
 }
+
+$editorPortfolio = ($_GET['portfolio'] ?? '') === 'editor';
+$caseTable = $editorPortfolio ? 'editor_cases' : 'stage_cases';
+$categoryTable = $editorPortfolio ? 'editor_case_categories' : 'stage_case_categories';
 
 try {
     if ($path === 'admin' || str_starts_with($path, 'admin/') || str_starts_with($path, 'api/admin/')) {
@@ -501,9 +531,15 @@ try {
         exit;
     }
 
-    if ($path === 'api/cases' && $method === 'GET') respond(rowsToCases(database($config)));
+    if ($path === 'api/cases' && $method === 'GET') {
+        $db = database($config);
+        if ($editorPortfolio) editorDatabase($db);
+        respond(rowsToCases($db, $caseTable));
+    }
     if ($path === 'api/categories' && $method === 'GET') {
-        $rows = database($config)->query('SELECT id,label,position FROM stage_case_categories ORDER BY position,id')->fetchAll();
+        $db = database($config);
+        if ($editorPortfolio) editorDatabase($db);
+        $rows = $db->query("SELECT id,label,position FROM {$categoryTable} ORDER BY position,id")->fetchAll();
         respond($rows);
     }
 
@@ -561,6 +597,7 @@ try {
         requireAdmin($config);
         requireOrigin();
         $db = database($config);
+        if ($editorPortfolio) editorDatabase($db);
         if ($path === 'api/admin/upload' && $method === 'POST') {
             if (empty($_FILES['image']) || !is_uploaded_file($_FILES['image']['tmp_name'])) fail('Не удалось получить файл');
             $file = $_FILES['image'];
@@ -577,14 +614,14 @@ try {
 
         if ($path === 'api/admin/home-cases' && $method === 'PUT') {
             $ids = bodyJson()['ids'] ?? null;
-            if (!is_array($ids) || !array_is_list($ids) || count($ids) !== 3 || count(array_filter($ids, 'is_string')) !== 3 || count(array_unique($ids)) !== 3) fail('Выберите три разных кейса');
+            if (!is_array($ids) || !array_is_list($ids) || ($editorPortfolio ? count($ids) > 2 : count($ids) !== 3) || count(array_filter($ids, 'is_string')) !== count($ids) || count(array_unique($ids)) !== count($ids)) fail($editorPortfolio ? 'Выберите до двух разных кейсов' : 'Выберите три разных кейса');
             $db->beginTransaction();
-            $rows = $db->query('SELECT id,detail_json FROM stage_cases FOR UPDATE')->fetchAll();
+            $rows = $db->query("SELECT id,detail_json FROM {$caseTable} FOR UPDATE")->fetchAll();
             $eligible = [];
-            foreach ($rows as $row) if ((json_decode($row['detail_json'] ?? '', true)['layout'] ?? '') === 'stages') $eligible[] = $row['id'];
+            foreach ($rows as $row) if ($editorPortfolio || (json_decode($row['detail_json'] ?? '', true)['layout'] ?? '') === 'stages') $eligible[] = $row['id'];
             if (array_diff($ids, $eligible)) fail('Один из кейсов недоступен', 409);
-            $db->exec('UPDATE stage_cases SET featured=0 WHERE featured<>0');
-            $update = $db->prepare('UPDATE stage_cases SET featured=? WHERE id=?');
+            $db->exec("UPDATE {$caseTable} SET featured=0 WHERE featured<>0");
+            $update = $db->prepare("UPDATE {$caseTable} SET featured=? WHERE id=?");
             foreach ($ids as $i => $id) $update->execute([$i+1, $id]);
             $db->commit();
             respond(['ids' => $ids]);
@@ -596,7 +633,7 @@ try {
             foreach ($ids as $id) if (!is_string($id) || !preg_match('/^[a-zA-Z0-9-]{1,80}$/D', $id)) fail('Некорректный ID кейса');
             if (count($ids) !== count(array_unique($ids))) fail('Некорректный порядок кейсов');
             $db->beginTransaction();
-            $current = $db->query('SELECT id FROM stage_cases FOR UPDATE')->fetchAll(PDO::FETCH_COLUMN);
+            $current = $db->query("SELECT id FROM {$caseTable} FOR UPDATE")->fetchAll(PDO::FETCH_COLUMN);
             $currentSorted = $current;
             $idsSorted = $ids;
             sort($currentSorted);
@@ -605,7 +642,7 @@ try {
                 $db->rollBack();
                 fail('Список кейсов изменился. Обновите страницу и повторите попытку', 409);
             }
-            $update = $db->prepare('UPDATE stage_cases SET position=? WHERE id=?');
+            $update = $db->prepare("UPDATE {$caseTable} SET position=? WHERE id=?");
             foreach ($ids as $index => $id) $update->execute([$index, $id]);
             $db->commit();
             respond(['ok' => true]);
@@ -616,24 +653,24 @@ try {
             $rank = 0;
             $db->beginTransaction();
             if ($method !== 'POST') {
-                $lookup = $db->prepare('SELECT featured FROM stage_cases WHERE id=? FOR UPDATE');
+                $lookup = $db->prepare("SELECT featured FROM {$caseTable} WHERE id=? FOR UPDATE");
                 $lookup->execute([$body['id'] ?? '']);
                 $rank = (int) $lookup->fetchColumn();
-                if ($rank && ($method === 'DELETE' || ($body['detail']['layout'] ?? '') !== 'stages')) fail('Сначала замените кейс во вкладке «На главной»', 409);
+                if (!$editorPortfolio && $rank && ($method === 'DELETE' || ($body['detail']['layout'] ?? '') !== 'stages')) fail('Сначала замените кейс во вкладке «На главной»', 409);
             }
             if ($method === 'DELETE') {
                 $id = (string) ($body['id'] ?? '');
                 if (!preg_match('/^[a-zA-Z0-9-]{1,80}$/', $id)) fail('Некорректный ID кейса');
-                $statement = $db->prepare('DELETE FROM stage_cases WHERE id=?'); $statement->execute([$id]);
+                $statement = $db->prepare("DELETE FROM {$caseTable} WHERE id=?"); $statement->execute([$id]);
                 if (!$statement->rowCount()) fail('Кейс не найден', 404);
                 $db->commit();
                 respond(['id' => $id]);
             }
-            $categoryIds = $db->query("SELECT id FROM stage_case_categories WHERE id <> 'all'")->fetchAll(PDO::FETCH_COLUMN);
+            $categoryIds = $db->query("SELECT id FROM {$categoryTable} WHERE id <> 'all'")->fetchAll(PDO::FETCH_COLUMN);
             $item = validCase($body, $categoryIds);
             if ($item['detail']) {
-                $slugPath = '/cases/' . $item['detail']['slug'] . '/';
-                $existing = $db->query('SELECT id,detail_json FROM stage_cases WHERE detail_json IS NOT NULL')->fetchAll();
+                $slugPath = ($editorPortfolio ? '/editor/cases/' : '/cases/') . $item['detail']['slug'] . '/';
+                $existing = $db->query("SELECT id,detail_json FROM {$caseTable} WHERE detail_json IS NOT NULL")->fetchAll();
                 foreach ($existing as $row) {
                     $other = json_decode((string) $row['detail_json'], true);
                     if (($other['slug'] ?? '') === $item['detail']['slug'] && ($method !== 'PUT' || $row['id'] !== (string) ($body['id'] ?? ''))) fail('Такой адрес страницы уже занят', 409);
@@ -642,15 +679,15 @@ try {
             }
             if ($method === 'POST') {
                 $id = 'case-' . bin2hex(random_bytes(12));
-                $position = (int) $db->query('SELECT COALESCE(MAX(position),-1)+1 FROM stage_cases')->fetchColumn();
-                $query = $db->prepare('INSERT INTO stage_cases (id,position,title,description,categories,tags,image,href,detail_json,featured) VALUES (?,?,?,?,?,?,?,?,?,?)');
+                $position = (int) $db->query("SELECT COALESCE(MAX(position),-1)+1 FROM {$caseTable}")->fetchColumn();
+                $query = $db->prepare("INSERT INTO {$caseTable} (id,position,title,description,categories,tags,image,href,detail_json,featured) VALUES (?,?,?,?,?,?,?,?,?,?)");
                 $query->execute([$id,$position,$item['title'],$item['description'],json_encode($item['categories'],JSON_UNESCAPED_UNICODE),json_encode($item['tags'],JSON_UNESCAPED_UNICODE),$item['image'],$item['href'], $item['detail'] ? json_encode($item['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) : null,$rank]);
             } else {
                 $id = (string) ($body['id'] ?? '');
                 if (!preg_match('/^[a-zA-Z0-9-]{1,80}$/', $id)) fail('Некорректный ID кейса');
-                $query = $db->prepare('UPDATE stage_cases SET title=?,description=?,categories=?,tags=?,image=?,href=?,detail_json=?,featured=? WHERE id=?');
+                $query = $db->prepare("UPDATE {$caseTable} SET title=?,description=?,categories=?,tags=?,image=?,href=?,detail_json=?,featured=? WHERE id=?");
                 $query->execute([$item['title'],$item['description'],json_encode($item['categories'],JSON_UNESCAPED_UNICODE),json_encode($item['tags'],JSON_UNESCAPED_UNICODE),$item['image'],$item['href'],$item['detail'] ? json_encode($item['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) : null,$rank,$id]);
-                if (!$query->rowCount() && !$db->query('SELECT 1 FROM stage_cases WHERE id=' . $db->quote($id))->fetchColumn()) fail('Кейс не найден', 404);
+                if (!$query->rowCount() && !$db->query("SELECT 1 FROM {$caseTable} WHERE id=" . $db->quote($id))->fetchColumn()) fail('Кейс не найден', 404);
             }
             $db->commit();
             respond(['id' => $id, 'homePosition' => $rank, 'featured' => (bool) $rank], $method === 'POST' ? 201 : 200);
@@ -661,17 +698,17 @@ try {
             if ($method === 'POST') {
                 $label = validLabel($body['label'] ?? '');
                 if (!$label) fail('Название обязательно и должно быть короче 40 символов');
-                $rows = $db->query('SELECT id,label FROM stage_case_categories')->fetchAll();
+                $rows = $db->query("SELECT id,label FROM {$categoryTable}")->fetchAll();
                 if (count($rows) >= 21) fail('Можно создать не больше двадцати вкладок');
                 foreach ($rows as $row) if (mb_strtolower($row['label'], 'UTF-8') === mb_strtolower($label, 'UTF-8')) fail('Вкладка с таким названием уже существует');
                 $id = 'category-' . bin2hex(random_bytes(12));
-                $position = (int) $db->query('SELECT COALESCE(MAX(position),0)+1 FROM stage_case_categories')->fetchColumn();
-                $query = $db->prepare('INSERT INTO stage_case_categories (id,label,position) VALUES (?,?,?)'); $query->execute([$id,$label,$position]);
+                $position = (int) $db->query("SELECT COALESCE(MAX(position),0)+1 FROM {$categoryTable}")->fetchColumn();
+                $query = $db->prepare("INSERT INTO {$categoryTable} (id,label,position) VALUES (?,?,?)"); $query->execute([$id,$label,$position]);
                 respond(['id' => $id], 201);
             }
             if ($method === 'PUT') {
                 $items = is_array($body['categories'] ?? null) ? $body['categories'] : [];
-                $current = $db->query('SELECT id FROM stage_case_categories')->fetchAll(PDO::FETCH_COLUMN);
+                $current = $db->query("SELECT id FROM {$categoryTable}")->fetchAll(PDO::FETCH_COLUMN);
                 $ids = array_map(static fn($item) => (string) ($item['id'] ?? ''), $items);
                 $positions = array_map(static fn($item) => (int) ($item['position'] ?? 0), $items);
                 $labels = array_map(static fn($item) => validLabel($item['label'] ?? ''), $items);
@@ -681,7 +718,7 @@ try {
                 $allIndex = array_search('all', $ids, true);
                 if ($allIndex === false || $positions[$allIndex] !== 1) fail('Вкладка «Все» должна оставаться первой');
                 $db->beginTransaction();
-                $update = $db->prepare('UPDATE stage_case_categories SET label=?,position=? WHERE id=?');
+                $update = $db->prepare("UPDATE {$categoryTable} SET label=?,position=? WHERE id=?");
                 foreach ($items as $index => $item) $update->execute([$labels[$index],$positions[$index],$ids[$index]]);
                 $db->commit();
                 respond(['ok' => true]);
@@ -689,15 +726,15 @@ try {
             $id = (string) ($body['id'] ?? '');
             if ($id === 'all') fail('Вкладку «Все» нельзя удалить');
             if (!preg_match('/^[a-zA-Z0-9-]{1,80}$/', $id)) fail('Некорректный ID вкладки');
-            $query = $db->prepare('SELECT id FROM stage_case_categories WHERE id=?'); $query->execute([$id]);
+            $query = $db->prepare("SELECT id FROM {$categoryTable} WHERE id=?"); $query->execute([$id]);
             if (!$query->fetch()) fail('Вкладка не найдена', 404);
             $db->beginTransaction();
-            foreach ($db->query('SELECT id,categories FROM stage_cases')->fetchAll() as $case) {
+            foreach ($db->query("SELECT id,categories FROM {$caseTable}")->fetchAll() as $case) {
                 $categories = json_decode($case['categories'], true) ?: [];
                 $next = array_values(array_filter($categories, static fn($categoryId) => $categoryId !== $id));
-                if ($next !== $categories) { $update = $db->prepare('UPDATE stage_cases SET categories=? WHERE id=?'); $update->execute([json_encode($next,JSON_UNESCAPED_UNICODE),$case['id']]); }
+                if ($next !== $categories) { $update = $db->prepare("UPDATE {$caseTable} SET categories=? WHERE id=?"); $update->execute([json_encode($next,JSON_UNESCAPED_UNICODE),$case['id']]); }
             }
-            $delete = $db->prepare('DELETE FROM stage_case_categories WHERE id=?'); $delete->execute([$id]);
+            $delete = $db->prepare("DELETE FROM {$categoryTable} WHERE id=?"); $delete->execute([$id]);
             $db->commit();
             respond(['id' => $id]);
         }

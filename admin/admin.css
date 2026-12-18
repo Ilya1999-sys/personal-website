@@ -118,3 +118,8 @@
 .rich-input { min-height: 5em; border: 1px solid #c8ccce; border-radius: 12px; padding: 10px 12px; background: white; }
 .rich-input:focus { outline: 2px solid var(--accent-1); }
 .rich-field .admin-detail-card__actions { justify-content: flex-start; }
+
+
+.admin-portfolios { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.admin-portfolios a { padding: 10px 18px; border: 1px solid #c9ced0; border-radius: 12px; text-decoration: none; }
+.admin-portfolios a[aria-current="page"] { color: white; background: var(--accent-1); border-color: var(--accent-1); }

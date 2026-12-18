@@ -2,19 +2,25 @@ import { categories as staticCategories, links, programs } from "./data.js?v=202
 import { caseDetailPage, enableImageViewer } from "./case-pages.js?v=20261215-figma";
 import { caseHrefFor } from "./case-detail-data.js";
 
+const editorPortfolio = document.body.dataset.portfolio === "editor";
+const portfolioPath = editorPortfolio ? "/editor" : "";
+const catalogQuery = editorPortfolio ? "?portfolio=editor" : "";
+
 async function loadCases() {
-  const apiResponse = await fetch("/api/cases").catch(() => null);
+  const apiResponse = await fetch("/api/cases" + catalogQuery).catch(() => null);
   if (apiResponse?.ok) return apiResponse.json();
 
-  const staticResponse = await fetch("/content/case-preview.json");
+  const staticResponse = await fetch(editorPortfolio ? "/content/editor-catalog.json" : "/content/case-preview.json");
   if (!staticResponse.ok) throw new Error(`Не удалось загрузить кейсы: ${staticResponse.status}`);
-  const items = await staticResponse.json();
+  const data = await staticResponse.json();
+  const items = editorPortfolio ? data.cases : data;
   return items.map((item, index) => ({ id: `case-${String(index + 1).padStart(3, "0")}`, ...item }));
 }
 
 async function loadCategories() {
-  const response = await fetch("/api/categories", { cache: "no-store" }).catch(() => null);
+  const response = await fetch("/api/categories" + catalogQuery, { cache: "no-store" }).catch(() => null);
   if (response?.ok) return response.json();
+  if (editorPortfolio) return (await (await fetch("/content/editor-catalog.json")).json()).categories;
   return staticCategories;
 }
 
@@ -50,11 +56,11 @@ function header() {
   const contactsCurrent = page === "contacts" ? ' aria-current="page"' : "";
   return `<header class="site-nav${detailCase?.detail ? " site-nav--case" : ""}">
     <div class="nav-left">
-      <a class="brand" href="/" aria-label="Илья Поликарпов">Илья П.</a>
+      <a class="brand" href="${portfolioPath}/" aria-label="Илья Поликарпов">Илья П.</a>
       <nav class="nav-links" aria-label="Основная навигация">
-        ${detailCase?.detail ? '<a class="nav-back" href="/cases/"><picture aria-hidden="true"><source media="(max-width: 767px)" srcset="/images/nav-back-mobile.svg"><img src="/images/nav-back-desktop.svg" alt=""></picture>Назад</a>' : ""}
-        <a href="/cases/"${casesCurrent}>Кейсы</a>
-        <a href="/contacts/"${contactsCurrent}>Контакты</a>
+        ${detailCase?.detail ? `<a class="nav-back" href="${portfolioPath}/cases/"><picture aria-hidden="true"><source media="(max-width: 767px)" srcset="/images/nav-back-mobile.svg"><img src="/images/nav-back-desktop.svg" alt=""></picture>Назад</a>` : ""}
+        <a href="${portfolioPath}/cases/"${casesCurrent}>Кейсы</a>
+        <a href="${portfolioPath}/contacts/"${contactsCurrent}>Контакты</a>
       </nav>
     </div>
     <div class="nav-actions">
@@ -67,7 +73,7 @@ function header() {
 function caseImageSrc(image) {
   if (!image) return "";
   if (image.startsWith("r2:")) return `/media/${encodeURIComponent(image.slice(3))}`;
-  return image.startsWith("/") ? image : `/images/${image}`;
+  return image.startsWith("/") || image.startsWith("https://") ? image : `/images/${image}`;
 }
 
 const designPath = "/images/portfolio-v2/";
@@ -236,7 +242,26 @@ function picture(name, alt = "", className = "") {
   return `<picture class="${className}">${variants}<img src="${designPath + sources.at(-1)}" alt="${escapeHtml(alt)}"></picture>`;
 }
 
+const editorArt = "/images/editor/";
+
+function editorFooter(contacts) {
+  const linksList = [
+    ["telegram", "Телеграм", "@ilya_uxui_design", links.telegram],
+    ["vk", "ВКонтакте", "https://vk.ru/tsar_dino", "https://vk.ru/tsar_dino"],
+    ["mail", "Почта", links.email, `mailto:${links.email}`],
+  ];
+  return `<footer class="portfolio-footer editor-footer"${contacts ? ' aria-label="Связаться"' : ""}>
+    ${contacts ? "" : '<h2 class="section-title">Давайте обсудим работу и проекты</h2>'}
+    <div class="portfolio-footer__links">${linksList.map(([key,label,value,url]) =>
+      `<a class="editor-footer__card" href="${url}" ${key === "mail" ? "" : 'target="_blank" rel="noopener noreferrer"'} aria-label="${label} — ${value}">
+        <img src="${editorArt + key}.svg" alt="" width="40" height="40">
+        <span>${value}</span>
+      </a>`).join("")}</div>
+  </footer>`;
+}
+
 function footer(contacts = false) {
+  if (editorPortfolio) return editorFooter(contacts);
   const details = [
     ["telegram", "Телеграм", "@ilya_uxui_design", links.telegram],
     ["mail", "Почта", links.email, `mailto:${links.email}`],
@@ -257,23 +282,30 @@ const projectBadges = {
 };
 
 function projectImage(item) {
-  const filename = projectDesign[item.detail?.slug]?.[2];
+  const filename = !editorPortfolio && projectDesign[item.detail?.slug]?.[2];
   return filename ? designPath + filename : caseImageSrc(item.image);
 }
 
+function portfolioCaseHref(item) {
+  if (!editorPortfolio) return caseHrefFor(item);
+  return item.detail?.slug ? `/editor/cases/${item.detail.slug}/` : item.href || "";
+}
+
 function makeCaseCard(item, showBadges = true) {
-  const [title, description] = projectDesign[item.detail?.slug] || [item.title, item.description];
-  const badge = showBadges && projectBadges[item.detail?.slug];
-  return `<a class="case-card" href="${escapeHtml(caseHrefFor(item))}" data-category-ids="${escapeHtml(item.categories.join(" "))}">
+  const [title, description] = (!editorPortfolio && projectDesign[item.detail?.slug]) || [item.title, item.description];
+  const badge = !editorPortfolio && showBadges && projectBadges[item.detail?.slug];
+  const href = portfolioCaseHref(item);
+  const cardElement = href ? "a" : "article";
+  return `<${cardElement} class="case-card"${href ? ` href="${escapeHtml(href)}"` : ""} data-category-ids="${escapeHtml(item.categories.join(" "))}">
     <picture class="project-image"><img src="${escapeHtml(projectImage(item))}" alt="" loading="lazy"></picture>
     <div class="case-card__body"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(description)}</p></div>
     ${badge ? `<span class="project-badge project-badge--${badge[0]}">${picture(badge[0])}<span>${badge[1]}</span></span>` : ""}
-  </a>`;
+  </${cardElement}>`;
 }
 
 const staged = cases.filter(item => item.detail?.layout === "stages");
 const projectOrder = Object.keys(projectDesign);
-const catalog = [...projectOrder.map(slug => staged.find(item => item.detail.slug === slug)).filter(Boolean),
+const catalog = editorPortfolio ? cases : [...projectOrder.map(slug => staged.find(item => item.detail.slug === slug)).filter(Boolean),
   ...staged.filter(item => !projectOrder.includes(item.detail.slug))];
 
 const timeline = [
@@ -288,12 +320,21 @@ const timeline = [
   ["Курс «UX/UI дизайнер»", "UPROCK", "2020", true],
 ];
 
+const editorTimeline = [
+  ["Автор и редактор", "Tilda Education", "2025—н.в."],
+  ["Основатель, редактор и маркетолог", "Фигма для редакторов", "2024—н.в."],
+  ["Школа редакторов", "Бюро Горбунова", "2024", true],
+  ["Комьюнити-менеджер", "Дизайнерс", "2023"],
+  ["Маркетолог", "АртаДжим", "2021"],
+];
+const editorPrograms = ["Контент-стратегии", "Статьи", "Лендинги", "Соцсети", "email-рассылки", "Мероприятия", "Визуал", "Вайбкодинг", "ИИ-инструменты", "Figma", "Codex"];
+
 const titlePortraitColumns = 8;
 const titlePortraitRows = 2;
 
 function homePage() {
-  const featured = catalog.filter(item => projectOrder.slice(0, 4).includes(item.detail.slug));
-  const tools = programs.map(name => `<span class="marquee-item">${escapeHtml(name)}<i aria-hidden="true"></i></span>`).join("");
+  const featured = editorPortfolio ? catalog.filter(item => item.homePosition > 0).sort((a,b) => a.homePosition - b.homePosition) : catalog.filter(item => projectOrder.slice(0, 4).includes(item.detail.slug));
+  const tools = (editorPortfolio ? editorPrograms : programs).map(name => `<span class="marquee-item">${escapeHtml(name)}<i aria-hidden="true"></i></span>`).join("");
   return `<main class="page-content home-content">
     <section class="design-cover home-cover">
       ${header()}
@@ -301,32 +342,32 @@ function homePage() {
         <div class="portrait-composition">
           ${picture("wave", "", "design-wave")}
           ${picture("portrait", "Илья Поликарпов")}
-          <div class="portrait-topics">${["Образование", "Аналитика", "Медиа", "Спорт"].map(topic => `<span>${topic}</span>`).join("")}</div>
+          <div class="portrait-topics">${(editorPortfolio ? ["Образование", "Фитнес", "Дизайн", "Спорт"] : ["Образование", "Аналитика", "Медиа", "Спорт"]).map(topic => `<span>${topic}</span>`).join("")}</div>
         </div>
         <div class="home-title">
           <div class="home-title__portraits" aria-hidden="true">
             ${Array.from({ length: titlePortraitColumns * titlePortraitRows }, () =>
               `<img class="home-title__portrait" src="${designPath + art.portrait.at(-1)}" width="120" height="110" alt="">`).join("")}
           </div>
-          <h1>Senior UX/UI дизайнер B2B и B2C интерфейсов</h1>
+          <h1>${editorPortfolio ? "Автор, редактор и контент-маркетолог" : "Senior UX/UI дизайнер B2B и B2C интерфейсов"}</h1>
         </div>
-        <p>Есть 3 года опыта работы над веб-приложением, где отвечал за весь дизайн-процесс в продуктовой команде с разработчиками, аналитиками, маркетингом и продажами. В течение 7 лет занимаюсь фриланс-проектами, где в основном беру заказы по UX/UI и маркетинговому дизайну в сфере образования. А также много реализованных проектов в сфере ИИ.</p>
+        <p>${editorPortfolio ? "Я специализируюсь на образовательном контенте в IT-сфере. Могу делать статьи, email-рассылки, лендинги, посты в соцсетях и другие форматы. С нуля продумываю стратегию продвижения, реализую её и отслеживаю результаты. А также оформляю весь необходимый визуал: от картинок до полноценных сайтов." : "Есть 3 года опыта работы над веб-приложением, где отвечал за весь дизайн-процесс в продуктовой команде с разработчиками, аналитиками, маркетингом и продажами. В течение 7 лет занимаюсь фриланс-проектами, где в основном беру заказы по UX/UI и маркетинговому дизайну в сфере образования. А также много реализованных проектов в сфере ИИ."}</p>
       </div>
     </section>
     <section class="design-section featured-section" aria-labelledby="featured-title">
       <h2 class="section-title" id="featured-title">Проекты, которыми я горжусь</h2>
       <div class="case-grid">${featured.map(item => makeCaseCard(item)).join("")}</div>
-      <a class="button button-primary all-cases" href="/cases/">Смотреть все кейсы</a>
+      <a class="button button-primary all-cases" href="${portfolioPath}/cases/">Смотреть все кейсы</a>
     </section>
     <section class="design-section" aria-labelledby="experience-title">
-      <h2 class="section-title" id="experience-title">6 лет в дизайне</h2>
-      <ul class="experience-list">${timeline.map(([title, place, year, course]) => `<li class="${course ? "experience-list__course" : ""}"><span>${title}</span><span>${place}</span><span>${year}</span></li>`).join("")}</ul>
+      <h2 class="section-title" id="experience-title">${editorPortfolio ? "5 лет в контент" : "6 лет в дизайне"}</h2>
+      <ul class="experience-list">${(editorPortfolio ? editorTimeline : timeline).map(([title, place, year, course]) => `<li class="${course ? "experience-list__course" : ""}"><span>${title}</span><span>${place}</span><span>${year}</span></li>`).join("")}</ul>
     </section>
     <section class="design-section philosophy" aria-label="Немного обо мне">
       ${picture("about", "Илья Поликарпов", "philosophy__portrait")}
       <p>Мне нравится делать проекты с нуля, разбирать задачи на части и делать результат, который вдохновляет. Так я создал пет-проект по обучению редакторов, который сейчас превратился в целое комьюнити: сайт, телеграм-канал (более 1,5 тыс. подписчиков), курсы и подкасты.</p>
       <div class="philosophy__ticker">
-        ${picture("aboutwave", "", "design-wave")}
+        ${editorPortfolio ? "" : picture("aboutwave", "", "design-wave")}
         <div class="program-marquee" aria-label="Инструменты и программы"><div class="marquee-track"><div class="marquee-group">${tools}</div><div class="marquee-group" aria-hidden="true">${tools}</div></div></div>
       </div>
     </section>
@@ -341,8 +382,8 @@ function casesPage() {
       ${header()}
       ${picture("cases-wave", "", "design-wave")}
       <div class="design-cover__body">
-        <div class="case-collage" aria-hidden="true">${picture("stepik")}${picture("football")}${picture("loginom")}</div>
-        <h1>Коммерческие, учебные и пет-проекты</h1>
+        <div class="case-collage" aria-hidden="true">${editorPortfolio ? ["channel","articles","event"].map(key => `<picture><img src="${editorArt}collage-${key}.png" alt=""></picture>`).join("") : picture("stepik") + picture("football") + picture("loginom")}</div>
+        <h1>${editorPortfolio ? "Коммерческие работы и пет-проекты" : "Коммерческие, учебные и пет-проекты"}</h1>
         <p>Здесь собраны все кейсы, которые мне нестыдно показать. Они демонстрируют мою экспертизу, навыки и то, как я могу решать подобные задачи в ваших проектах. Во всех кейсах я провожу исследования, разбираюсь и много чего анализирую перед тем, как приступать к задаче.</p>
       </div>
     </section>
@@ -362,19 +403,19 @@ function contactsPage() {
       <div class="design-cover__body">
         ${picture("contact", "Илья Поликарпов в Петербурге", "contacts-portrait")}
         <h1>Связывайтесь удобным способом и стартанём делать крутые проекты!</h1>
-        <p>Если вы ищете UX/UI дизайнера, вам нужно сделать сайт или лендинг, хотите найти автора и редактора статей по дизайну или же у вас какой-то специфичный проект — пишите, всё обсудим и договоримся. Если я не помогу, то смогу посоветовать другого специалиста.</p>
+        <p>${editorPortfolio ? "Если вы ищете редактора или контент-маркетолога, хотите найти автора и редактора статей по дизайну или же у вас какой-то специфичный проект — пишите, всё обсудим и договоримся. Если я не помогу, то посоветую другого специалиста." : "Если вы ищете UX/UI дизайнера, вам нужно сделать сайт или лендинг, хотите найти автора и редактора статей по дизайну или же у вас какой-то специфичный проект — пишите, всё обсудим и договоримся. Если я не помогу, то смогу посоветовать другого специалиста."}</p>
       </div>
     </section>
     ${footer(true)}
   </main>`;
 }
 
-const detailSlug = location.pathname.match(/^\/cases\/([a-z0-9-]+)\/?$/)?.[1];
-const detailCase = detailSlug ? cases.find((item) => caseHrefFor(item) === `/cases/${detailSlug}/`) : null;
+const detailSlug = location.pathname.match(/^\/(?:editor\/)?cases\/([a-z0-9-]+)\/?$/)?.[1];
+const detailCase = detailSlug ? cases.find((item) => item.detail?.slug === detailSlug) : null;
 root.innerHTML = page === "cases" ? casesPage() : page === "contacts" ? contactsPage() : ["loginom-case", "event-case", "case-detail"].includes(page) ? caseDetailPage(detailCase, header, footer, {
   cover: detailCase && projectImage(detailCase),
   related: catalog.filter(item => item !== detailCase).sort((a, b) => {
-    const priority = item => ["loginom-features", "loginom-row-filter"].includes(item.detail.slug) ? 0 : 1;
+    const priority = item => (editorPortfolio ? ["editor-loginom-channel","editor-tilda-blog"] : ["loginom-features", "loginom-row-filter"]).includes(editorPortfolio ? item.id : item.detail?.slug) ? 0 : 1;
     return priority(a) - priority(b);
   }).slice(0, 2).map(item => makeCaseCard(item, false)).join(""),
 }) : homePage();

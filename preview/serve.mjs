@@ -17,6 +17,10 @@ catch (error) {
   state={cases:JSON.parse(await readFile(path.join(root,"content/case-preview.json"),"utf8")),
     categories:[["all","Все"],["uxui","UXUI и продуктовый"],["ai","AI проекты"],["web","Веб-дизайн"],["other","Другое"]].map(([id,label],i)=>({id,label,position:i+1}))};
 }
+// The editor catalogue has its own persistent state and shares only file uploads.
+if (!state.editor) {
+  state.editor = JSON.parse(await readFile(path.join(root,"content/editor-catalog.json"),"utf8"));
+}
 function setHomeCases(cases, ids) {
   for (const item of cases) {
     item.homePosition = ids.indexOf(item.id) + 1;
@@ -32,14 +36,14 @@ if (!state.cases.some(item => Object.hasOwn(item, "homePosition"))) {
 }
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".woff2":"font/woff2",".otf":"font/otf",".json":"application/json"};
 let writes=Promise.resolve();
-function mutate(route,method,data,next) {
+function mutate(route,method,data,next,editor = false) {
   const cases=next.cases, cats=next.categories;
   if (route === "home-cases" && method === "PUT") {
     const ids = data.ids;
-    if (!Array.isArray(ids) || ids.length !== 3 || new Set(ids).size !== 3) {
-      throw Error("Выберите три разных кейса.");
+    if (!Array.isArray(ids) || (editor ? ids.length > 2 : ids.length !== 3) || new Set(ids).size !== ids.length) {
+      throw Error(editor ? "Выберите до двух разных кейсов." : "Выберите три разных кейса.");
     }
-    if (!ids.every(id => cases.some(item => item.id === id && item.detail?.layout === "stages"))) {
+    if (!ids.every(id => cases.some(item => item.id === id && (editor || item.detail?.layout === "stages")))) {
       throw Error("Один из кейсов недоступен. Обновите список.");
     }
     setHomeCases(cases, ids);
@@ -54,7 +58,7 @@ function mutate(route,method,data,next) {
     const index=cases.findIndex(c=>c.id===data.id);
     if(method!=="POST" && index<0) throw Error("Кейс не найден");
     const homePosition = method === "POST" ? 0 : cases[index]?.homePosition || 0;
-    if (homePosition && (method === "DELETE" || data.detail?.layout !== "stages")) {
+    if (!editor && homePosition && (method === "DELETE" || data.detail?.layout !== "stages")) {
       throw Error("Сначала замените этот кейс во вкладке «На главной».");
     }
     if(method==="DELETE") {cases.splice(index,1);return {id:data.id};}
@@ -76,7 +80,9 @@ http.createServer(async(req,res)=>{
   res.setHeader("Cache-Control","no-store"); res.setHeader("X-Content-Type-Options","nosniff");
   if(req.headers.host!==new URL(origin).host) return reply(403,{});
   try {
-    let pathname=new URL(req.url,origin).pathname;
+    const requestUrl = new URL(req.url,origin);
+    let pathname=requestUrl.pathname;
+    const editor=requestUrl.searchParams.get("portfolio")==="editor";
     if(req.method!=="GET" && req.method!=="HEAD") {
       if(req.headers.origin!==origin || !pathname.startsWith("/api/admin/")) return reply(403,{});
       const chunks=[];let size=0;
@@ -92,18 +98,22 @@ http.createServer(async(req,res)=>{
       const data=JSON.parse(body);
       const operation=writes.then(async()=>{
         const next=structuredClone(state);
-        const result=mutate(pathname.slice(11),req.method,data,next);
+        const result=mutate(pathname.slice(11),req.method,data,editor?next.editor:next,editor);
         await writeFile(db+".tmp",JSON.stringify(next));await rename(db+".tmp",db);state=next;return result;
       });
       writes=operation.catch(()=>{});return reply(200,await operation);
     }
     if(pathname==="/api/admin/session") return reply(200,{authenticated:true});
-    if(pathname==="/api/cases") return reply(200,state.cases);
-    if(pathname==="/api/categories") return reply(200,state.categories);
+    if(pathname==="/api/cases") return reply(200,(editor?state.editor:state).cases);
+    if(pathname==="/api/categories") return reply(200,(editor?state.editor:state).categories);
+    if (["/editor","/editor/cases","/editor/contacts"].includes(pathname)) {
+      res.writeHead(308,{Location:pathname+"/"});res.end();return;
+    }
+    if(/^\/editor\/cases\/[a-z0-9-]+\/?$/.test(pathname)) pathname="/editor/cases/detail/index.html";
     if(/^\/cases\/[a-z0-9-]+\/?$/.test(pathname)) pathname="/cases/detail/index.html";
     if(pathname.endsWith("/")) pathname+="index.html";
     const upload=pathname.match(/^\/uploads\/cases\/([a-f0-9-]+\.(?:png|jpg|webp))$/);
-    if(!upload && !/^\/(?:index\.html|styles\.css|favicon[^/]*|apple-touch-icon\.png|(?:cases|admin|contacts|content|images|fonts|scripts)\/[a-zA-Z0-9_./-]+)$/.test(pathname))return reply(404,{});
+    if(!upload && !/^\/(?:index\.html|styles\.css|favicon[^/]*|apple-touch-icon\.png|(?:editor|cases|admin|contacts|content|images|fonts|scripts)\/[a-zA-Z0-9_./-]+)$/.test(pathname))return reply(404,{});
     const mime=types[path.extname(pathname)];if(!mime||pathname.includes(".."))return reply(404,{});
     const file=await readFile(upload?path.join(dir,"uploads",upload[1]):path.join(root,pathname));
     res.writeHead(200,{"Content-Type":mime});res.end(req.method==="HEAD"?undefined:file);
