@@ -1271,3 +1271,28 @@ body[data-portfolio="editor"] article.case-card { cursor: default; }
 body[data-portfolio="editor"] .detail-cover__image {
   mask-image: url("/images/editor/detail-mask.png");
 }
+
+body[data-portfolio="editor"] .case-grid {
+  align-items: stretch;
+}
+body[data-portfolio="editor"] .case-card .project-image {
+  flex-shrink: 0;
+}
+body[data-portfolio="editor"] .case-detail-content :is(.case-detail__text-card, .case-detail__result) {
+  align-items: center;
+}
+body[data-portfolio="editor"] .case-detail-content :is(.case-detail__text-card, .case-detail__result) h3 {
+  font-family: var(--font-heading);
+  font-size: var(--type-h3-size);
+  font-weight: 400;
+  line-height: var(--type-h3-line);
+  letter-spacing: var(--type-h3-tracking);
+}
+body[data-portfolio="editor"] .case-detail-content .case-detail__gallery figure {
+  aspect-ratio: 5 / 3;
+}
+body[data-portfolio="editor"] .case-detail-content .case-detail__gallery img {
+  display: block;
+  object-fit: cover;
+  object-position: center;
+}
