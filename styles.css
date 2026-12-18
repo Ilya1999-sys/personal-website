@@ -1265,6 +1265,9 @@ body[data-portfolio="editor"] .editor-footer__card:hover { background: #35384b; 
 body[data-portfolio="editor"] .portfolio-footer__links { gap: var(--space-s); align-items: stretch; }
 body[data-portfolio="editor"] .philosophy__ticker { min-height: auto; }
 body[data-portfolio="editor"] article.case-card { cursor: default; }
+@media (width >= 768px) {
+  body[data-portfolio="editor"] .experience-list li span:last-child { text-align: left; }
+}
 @media (width < 900px) {
   body[data-portfolio="editor"] .editor-footer__card { flex: auto; }
 }
