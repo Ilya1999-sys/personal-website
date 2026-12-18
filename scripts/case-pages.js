@@ -37,7 +37,7 @@ function taskSection(task, index, multipleTasks) {
 
 function stagesPage(detail, header, footer, { cover, related }) {
   const task = detail.tasks[0];
-  const titleLines = detail.slug === "figma-channel" && detail.title.match(/^(Телеграм-канал)\s+(«Фигма для редакторов»:)\s+(с нуля до 1,5к подписчиков)$/u);
+  const titleLines = detail.title.match(/^(Телеграм-канал)\s+(«Фигма для редакторов»:)\s+(с нуля до 1,5к подписчиков)$/u);
   const title = titleLines ? titleLines.slice(1).map(escape).map(line => `<span>${line}</span>`).join(" ") : escape(detail.title);
   const result = (heading, text, stage = false) => `<section class="case-detail__result${stage ? " stage-result" : ""}"><h3>${heading}</h3><p class="stage-copy">${linkedText(text)}</p></section>`;
   const cta = detail.cta;
