@@ -98,9 +98,8 @@ export function enableImageViewer(root) {
   function showImage(next) {
     index = (next + buttons.length) % buttons.length;
     const image = buttons[index].querySelector("img");
-    enlarged.src = image.currentSrc || image.src;
+    enlarged.src = image.src;
     enlarged.alt = image.alt;
-    canvas.scrollTop = 0;
   }
   root.addEventListener("click", event => {
     const button = event.target.closest(".gallery-open");

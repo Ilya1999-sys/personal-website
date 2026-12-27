@@ -1,5 +1,5 @@
 import { categories as staticCategories, links, programs } from "./data.js?v=20261218-hh";
-import { caseDetailPage, enableImageViewer } from "./case-pages.js?v=20261218-editor-title-2";
+import { caseDetailPage, enableImageViewer } from "./case-pages.js?v=20261227-viewer-fit";
 import { caseHrefFor } from "./case-detail-data.js";
 
 const editorPortfolio = document.body.dataset.portfolio === "editor";
